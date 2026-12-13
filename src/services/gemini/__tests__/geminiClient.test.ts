@@ -23,7 +23,7 @@ describe('gemini client', () => {
   });
 
   it('handles 429 rate-limit responses gracefully', async () => {
-    saveLocalGeminiConfig('test-key-123', 'gemini-2.5-flash-lite');
+    saveLocalGeminiConfig('test-key-123', 'gemini-4-hydrogen');
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue({
@@ -43,7 +43,7 @@ describe('gemini client', () => {
   });
 
   it('parses valid structured JSON responses from Gemini', async () => {
-    saveLocalGeminiConfig('test-key-123', 'gemini-2.5-flash-lite');
+    saveLocalGeminiConfig('test-key-123', 'gemini-4-hydrogen');
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue({

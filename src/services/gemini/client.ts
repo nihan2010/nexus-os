@@ -1,7 +1,7 @@
 export const GEMINI_FREE_MODELS = [
-  { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash-Lite (Fastest / Default)' },
-  { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (Balanced)' },
-  { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash' },
+  { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (Fast & Free Tier Default)' },
+  { id: 'gemini-4-neon', label: 'Gemini 4 Neon (Deep Coding & Analysis)' },
+  { id: 'gemini-4-carbon', label: 'Gemini 4 Carbon (Frontier Reasoning)' },
 ] as const;
 
 export type GeminiModelId = (typeof GEMINI_FREE_MODELS)[number]['id'] | string;
@@ -19,7 +19,7 @@ export function getGeminiConfig(): {
 
   const localModel =
     typeof window !== 'undefined' ? window.localStorage.getItem(LOCAL_MODEL_STORAGE)?.trim() || '' : '';
-  const model = localModel || envModel || 'gemini-2.5-flash-lite';
+  const model = localModel || envModel || 'gemini-4-hydrogen';
 
   if (envKey) {
     return { apiKey: envKey, model, source: 'env' };
