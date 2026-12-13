@@ -2,7 +2,18 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Sparkles, Mic, MicOff, Send, X, CheckCircle2, AlertCircle } from 'lucide-react';
+import {
+  Sparkles,
+  Mic,
+  MicOff,
+  Send,
+  X,
+  CheckCircle2,
+  AlertCircle,
+  Volume2,
+  VolumeX,
+  RotateCcw,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { db } from '@/lib/db';
 import { useAuth } from '@/contexts/AuthContext';
@@ -11,6 +22,8 @@ import { executeNexusAction } from '@/services/ai-actions/executor';
 import { NexusActionSchema, type ParsedActionResult } from '@/services/ai-actions/schemas';
 import { cn } from '@/lib/utils';
 import { LIQUID_SPRING } from '@/lib/motion';
+
+type IslandState = 'idle' | 'listening' | 'processing' | 'confirm' | 'error';
 
 interface SpeechRecognitionEventLike {
   results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }>;
@@ -36,23 +49,44 @@ export function FloatingAIIsland() {
     () => (userId ? db.settings.where('user_id').equals(userId).first() : undefined),
     [userId]
   );
+  const accounts = useLiveQuery(
+    () => (userId ? db.accounts.where('user_id').equals(userId).toArray() : []),
+    [userId]
+  ) || [];
+  const projects = useLiveQuery(
+    () => (userId ? db.projects.where('user_id').equals(userId).toArray() : []),
+    [userId]
+  ) || [];
 
   const [expanded, setExpanded] = useState(false);
+  const [islandState, setIslandState] = useState<IslandState>('idle');
   const [input, setInput] = useState('');
-  const [listening, setListening] = useState(false);
-  const [processing, setProcessing] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: 'info' | 'success' | 'error'; text: string } | null>(null);
+  const [muted, setMuted] = useState(true);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [followup, setFollowup] = useState<ParsedActionResult | null>(null);
+  const [lastUndo, setLastUndo] = useState<(() => Promise<void>) | null>(null);
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  // Keyboard shortcut: Ctrl+Shift+Space or Alt+Space
+  const speakReadback = (text: string) => {
+    if (muted || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.rate = 1.05;
+      window.speechSynthesis.speak(utter);
+    } catch {
+      // ignore speech synthesis errors
+    }
+  };
+
+  // Keyboard shortcut: Ctrl+Space / Cmd+Space (or Alt+Space), keeping Ctrl+K for Global Search
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      const isCtrlShiftSpace = e.ctrlKey && e.shiftKey && e.code === 'Space';
+      const isCtrlOrMetaSpace = (e.ctrlKey || e.metaKey) && e.code === 'Space';
       const isAltSpace = e.altKey && e.code === 'Space';
-      if (isCtrlShiftSpace || isAltSpace) {
+      if (isCtrlOrMetaSpace || isAltSpace) {
         e.preventDefault();
         setExpanded((prev) => {
           const next = !prev;
@@ -70,7 +104,7 @@ export function FloatingAIIsland() {
   const stopVoice = () => {
     recognitionRef.current?.stop();
     recognitionRef.current = null;
-    setListening(false);
+    if (islandState === 'listening') setIslandState('idle');
   };
 
   const startVoice = () => {
@@ -81,15 +115,13 @@ export function FloatingAIIsland() {
     const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
     if (!SpeechRec) {
       setExpanded(true);
-      setFeedback({
-        type: 'error',
-        text: 'Voice capture unavailable in this browser. Type your command below.',
-      });
+      setIslandState('error');
+      setStatusMessage('Voice recognition unavailable in this browser. Type your command below.');
       setTimeout(() => inputRef.current?.focus(), 50);
       return;
     }
 
-    if (listening) {
+    if (islandState === 'listening') {
       stopVoice();
       return;
     }
@@ -107,36 +139,37 @@ export function FloatingAIIsland() {
         setInput(transcript);
       };
       rec.onerror = (e) => {
-        setListening(false);
-        setFeedback({ type: 'error', text: `Voice error: ${e.error}. Use text input instead.` });
+        setIslandState('error');
+        setStatusMessage(`Voice error: ${e.error}. Use text input instead.`);
       };
       rec.onend = () => {
-        setListening(false);
+        setIslandState((curr) => (curr === 'listening' ? 'idle' : curr));
       };
       recognitionRef.current = rec;
       setExpanded(true);
-      setFeedback(null);
-      setListening(true);
+      setStatusMessage(null);
+      setIslandState('listening');
       rec.start();
     } catch {
-      setListening(false);
-      setFeedback({ type: 'error', text: 'Could not start microphone. Use text input below.' });
+      setIslandState('error');
+      setStatusMessage('Could not start microphone. Use text input below.');
     }
   };
 
   const runCommand = async (rawText: string) => {
-    if (!user || !rawText.trim() || processing) return;
-    setProcessing(true);
-    setFeedback(null);
+    if (!user || !rawText.trim() || islandState === 'processing') return;
+    setIslandState('processing');
+    setStatusMessage('Thinking...');
+    setLastUndo(null);
 
     try {
-      // Handle pending follow-up if user is answering a missing-field question
       if (followup?.status === 'needs_followup' && followup.partialDraft && followup.missingField) {
         const draft = { ...followup.partialDraft };
         if (followup.missingField === 'amount') {
           const num = parseFloat(rawText.replace(/[^\d.]/g, ''));
           if (!Number.isFinite(num) || num <= 0) {
-            setFeedback({ type: 'error', text: 'Please enter a valid positive number for the amount.' });
+            setIslandState('error');
+            setStatusMessage('Please enter a valid positive number for the amount.');
             return;
           }
           draft.amount = num;
@@ -153,7 +186,10 @@ export function FloatingAIIsland() {
           });
           setFollowup(null);
           setInput('');
-          setFeedback({ type: 'success', text: exec.message });
+          setIslandState('confirm');
+          setStatusMessage(exec.message);
+          setLastUndo(() => exec.undo || null);
+          speakReadback(exec.message);
           toast.success(exec.message, {
             action: exec.undo
               ? { label: 'Undo', onClick: () => void exec.undo?.() }
@@ -167,12 +203,18 @@ export function FloatingAIIsland() {
         input: rawText,
         ollamaUrl: settings?.ollama_url,
         ollamaModel: settings?.ollama_model,
+        contextHints: {
+          accounts: accounts.filter((a) => !a.is_archived).map((a) => a.name),
+          projects: projects.map((p) => p.name),
+        },
       });
 
       if (parsed.status === 'needs_followup') {
         setFollowup(parsed);
         setInput('');
-        setFeedback({ type: 'info', text: parsed.followupPrompt || 'Please provide the missing detail.' });
+        setIslandState('idle');
+        setStatusMessage(parsed.followupPrompt || 'Please provide the missing detail.');
+        speakReadback(parsed.followupPrompt || 'Please provide the missing detail.');
         return;
       }
 
@@ -184,7 +226,10 @@ export function FloatingAIIsland() {
         });
         setFollowup(null);
         setInput('');
-        setFeedback({ type: 'success', text: `${exec.message} (${parsed.engine})` });
+        setIslandState('confirm');
+        setStatusMessage(`${exec.message} (${parsed.engine})`);
+        setLastUndo(() => exec.undo || null);
+        speakReadback(exec.message);
         toast.success(exec.message, {
           action: exec.undo
             ? { label: 'Undo', onClick: () => void exec.undo?.() }
@@ -193,18 +238,17 @@ export function FloatingAIIsland() {
         return;
       }
 
-      setFeedback({
-        type: 'error',
-        text: 'Try: "Spent 450 on Swiggy", "Add task Buy ESP32", "New project Smart Home", or "Open Finance".',
-      });
-    } finally {
-      setProcessing(false);
+      setIslandState('error');
+      setStatusMessage('Try: "Spent 450 on Swiggy", "Received 15000 salary", "Add task Buy ESP32", or "Open Finance".');
+    } catch (err) {
+      setIslandState('error');
+      setStatusMessage(err instanceof Error ? err.message : 'Command failed');
     }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (listening) stopVoice();
+    if (islandState === 'listening') stopVoice();
     void runCommand(input);
   };
 
@@ -234,7 +278,7 @@ export function FloatingAIIsland() {
               </span>
               <span>AI Island</span>
               <kbd className="hidden sm:inline rounded border border-[#292932] px-1.5 py-0.5 text-[10px] text-[#92929D]">
-                Alt+Space
+                Ctrl+Space
               </kbd>
             </button>
             <div className="h-4 w-px bg-[#292932]" />
@@ -260,43 +304,71 @@ export function FloatingAIIsland() {
                 <div className="flex items-center gap-2 text-xs font-semibold text-[#C084FC]">
                   <Sparkles className="h-3.5 w-3.5 text-[#A855F7]" />
                   <span>NEXUS AI Island</span>
-                  {listening && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] text-rose-400 animate-pulse">
-                      Listening...
-                    </span>
-                  )}
+                  <span className="rounded-full border border-white/10 px-2 py-0.5 text-[10px] uppercase text-[#92929D]">
+                    {islandState}
+                  </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    stopVoice();
-                    setExpanded(false);
-                    setFollowup(null);
-                  }}
-                  className="rounded-lg p-1 text-[#92929D] hover:text-[var(--nx-text)] cursor-pointer"
-                  aria-label="Close AI Island"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setMuted((m) => !m)}
+                    className="rounded-lg p-1 text-[#92929D] hover:text-[var(--nx-text)] cursor-pointer"
+                    title={muted ? 'Unmute voice readback' : 'Mute voice readback'}
+                    aria-label="Toggle voice readback"
+                  >
+                    {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5 text-[#A855F7]" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopVoice();
+                      setExpanded(false);
+                      setFollowup(null);
+                      setIslandState('idle');
+                    }}
+                    className="rounded-lg p-1 text-[#92929D] hover:text-[var(--nx-text)] cursor-pointer"
+                    aria-label="Close AI Island"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
 
-              {feedback && (
+              {statusMessage && (
                 <div
                   className={cn(
-                    'flex items-start gap-2 rounded-xl px-3 py-2 text-xs border',
-                    feedback.type === 'success'
+                    'flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs border',
+                    islandState === 'confirm'
                       ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
-                      : feedback.type === 'error'
+                      : islandState === 'error'
                         ? 'bg-rose-500/10 border-rose-500/30 text-rose-400'
                         : 'bg-[#A855F7]/10 border-[#A855F7]/30 text-[#C084FC]'
                   )}
                 >
-                  {feedback.type === 'success' ? (
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                  ) : (
-                    <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                  <div className="flex items-start gap-2 min-w-0">
+                    {islandState === 'confirm' ? (
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                    ) : (
+                      <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                    )}
+                    <span>{statusMessage}</span>
+                  </div>
+                  {islandState === 'confirm' && lastUndo && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void lastUndo().then(() => {
+                          setStatusMessage('Action undone.');
+                          setLastUndo(null);
+                          setIslandState('idle');
+                          toast.info('Action undone');
+                        });
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/30 px-2 py-0.5 text-[10px] font-semibold hover:bg-emerald-500/20 cursor-pointer shrink-0"
+                    >
+                      <RotateCcw className="h-3 w-3" /> Undo
+                    </button>
                   )}
-                  <span>{feedback.text}</span>
                 </div>
               )}
 
@@ -309,7 +381,7 @@ export function FloatingAIIsland() {
                     followup?.followupPrompt ||
                     'Type or speak a command (e.g., "Spent 350 on Uber")...'
                   }
-                  disabled={processing}
+                  disabled={islandState === 'processing'}
                   className="h-9 flex-1 rounded-xl border border-[#292932] bg-[#09090B]/90 px-3 text-xs text-[#F5F5F5] placeholder:text-[#92929D] focus:outline-none focus:ring-2 focus:ring-[#A855F7]/60"
                 />
                 <button
@@ -317,18 +389,18 @@ export function FloatingAIIsland() {
                   onClick={startVoice}
                   className={cn(
                     'h-9 w-9 rounded-xl border flex items-center justify-center transition-colors cursor-pointer',
-                    listening
-                      ? 'border-rose-500/50 bg-rose-500/20 text-rose-400'
+                    islandState === 'listening'
+                      ? 'border-rose-500/50 bg-rose-500/20 text-rose-400 animate-pulse'
                       : 'border-[#292932] bg-[#17171D] text-[#92929D] hover:text-[#A855F7]'
                   )}
-                  title={listening ? 'Stop listening' : 'Speak command'}
+                  title={islandState === 'listening' ? 'Stop listening' : 'Speak command'}
                   aria-label="Toggle voice input"
                 >
-                  {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                  {islandState === 'listening' ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
                 </button>
                 <button
                   type="submit"
-                  disabled={processing || !input.trim()}
+                  disabled={islandState === 'processing' || !input.trim()}
                   className="h-9 px-3 rounded-xl bg-[#A855F7] hover:bg-[#9333EA] text-white text-xs font-medium disabled:opacity-50 cursor-pointer flex items-center gap-1"
                   aria-label="Run AI command"
                 >
@@ -338,7 +410,7 @@ export function FloatingAIIsland() {
 
               {!followup && (
                 <div className="flex flex-wrap gap-1.5">
-                  {['Spent 450 on Swiggy', 'Add task Review PCB', 'New project ESP32 Node', 'Open Finance'].map(
+                  {['Spent 450 on Swiggy', 'Received 15000 salary', 'Add task Review PCB', 'Open Finance'].map(
                     (sample) => (
                       <button
                         key={sample}

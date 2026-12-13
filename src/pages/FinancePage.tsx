@@ -672,7 +672,10 @@ export function FinancePage() {
             <>
               <Input placeholder="Category (e.g., Food & Dining, Salary)" value={txCategory} onChange={(e) => setTxCategory(e.target.value)} />
               {txSuggestions.category.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] text-[var(--nx-text-muted)] mr-1">
+                    {txSuggestions.source === 'gemini' ? 'Gemini AI:' : 'Local:'}
+                  </span>
                   {txSuggestions.category.map((chip) => (
                     <button
                       key={chip.value}

@@ -15,6 +15,13 @@ import { useAuth } from '@/contexts/AuthContext';
 import { resolveConflict, upsertRecord } from '@/lib/sync';
 import { clearRuntimeSupabaseConfig, getSupabaseConfig, saveRuntimeSupabaseConfig } from '@/lib/supabase';
 import {
+  clearLocalGeminiConfig,
+  GEMINI_FREE_MODELS,
+  generateGeminiText,
+  getGeminiConfig,
+  saveLocalGeminiConfig,
+} from '@/services/gemini/client';
+import {
   executeBackupRestore,
   exportBackupJSON,
   exportBackupZIP,
@@ -40,6 +47,11 @@ export function SettingsBackupPage() {
   const sbConfig = getSupabaseConfig();
   const [sbUrl, setSbUrl] = useState(sbConfig.url);
   const [sbKey, setSbKey] = useState(sbConfig.anonKey);
+
+  const geminiCfg = getGeminiConfig();
+  const [geminiKey, setGeminiKey] = useState(geminiCfg.source === 'local' ? geminiCfg.apiKey : '');
+  const [geminiModel, setGeminiModel] = useState(geminiCfg.model);
+  const [geminiTesting, setGeminiTesting] = useState(false);
 
   const [restorePreview, setRestorePreview] = useState<RestorePreview | null>(null);
   const [restorePayload, setRestorePayload] = useState<BackupPayload | null>(null);
@@ -187,6 +199,95 @@ export function SettingsBackupPage() {
             Allow Personal Context Retrieval (only sends snippets when enabled)
           </label>
           <Button type="submit" size="sm">Save AI Preferences</Button>
+        </form>
+      </Card>
+
+      {/* Gemini Free-Tier AI Settings */}
+      <Card>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            saveLocalGeminiConfig(geminiKey, geminiModel);
+            toast.success('Gemini settings saved locally.');
+          }}
+          className="space-y-3"
+        >
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2 text-sm font-semibold">
+              <Bot className="h-4 w-4 text-[#A855F7]" /> Gemini AI (Free Tier)
+            </div>
+            <Badge variant={geminiCfg.source !== 'none' ? 'success' : 'warning'}>
+              {geminiCfg.source === 'env'
+                ? 'Configured (.env)'
+                : geminiCfg.source === 'local'
+                  ? 'Configured (Browser)'
+                  : 'Unconfigured'}
+            </Badge>
+          </div>
+          <p className="text-xs text-[var(--nx-text-muted)]">
+            Stored locally in your browser (or via <code className="text-[#C084FC]">VITE_GEMINI_API_KEY</code>). Never committed to Git.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="text-xs text-[var(--nx-text-muted)]">Free-Tier Model</label>
+              <select
+                className="h-9 w-full rounded-xl border border-[var(--nx-border)] bg-[var(--nx-bg)] px-3 text-sm text-[var(--nx-text)]"
+                value={geminiModel}
+                onChange={(e) => setGeminiModel(e.target.value)}
+              >
+                {GEMINI_FREE_MODELS.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs text-[var(--nx-text-muted)]">Gemini API Key (Optional)</label>
+              <Input
+                type="password"
+                placeholder={geminiCfg.source === 'env' ? 'Using VITE_GEMINI_API_KEY from .env' : 'AIza...'}
+                value={geminiKey}
+                onChange={(e) => setGeminiKey(e.target.value)}
+              />
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" size="sm">Save Gemini Config</Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={geminiTesting}
+              onClick={async () => {
+                saveLocalGeminiConfig(geminiKey, geminiModel);
+                setGeminiTesting(true);
+                const res = await generateGeminiText({
+                  prompt: 'Reply with exactly: NEXUS OK',
+                  model: geminiModel,
+                });
+                setGeminiTesting(false);
+                if (res.ok) toast.success(`Gemini connected (${geminiModel})`);
+                else toast.error(res.error || 'Gemini test failed');
+              }}
+            >
+              {geminiTesting ? 'Testing...' : 'Test Connection'}
+            </Button>
+            {geminiCfg.source === 'local' && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  clearLocalGeminiConfig();
+                  setGeminiKey('');
+                  toast.info('Local Gemini key cleared');
+                }}
+              >
+                Clear Key
+              </Button>
+            )}
+          </div>
         </form>
       </Card>
 

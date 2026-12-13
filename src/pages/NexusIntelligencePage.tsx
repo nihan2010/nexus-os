@@ -23,6 +23,7 @@ import {
   retrievePersonalContext,
   type OllamaStatus,
 } from '@/lib/ai';
+import { generateGeminiText, getGeminiConfig } from '@/services/gemini/client';
 import { generateId, nowISO } from '@/lib/utils';
 import { Badge, Button, Card, Input } from '@/components/ui/Primitives';
 import type { AIConversation, AIMessage } from '@/types/nexus';
@@ -132,6 +133,8 @@ export function NexusIntelligencePage() {
       let sources: AIMessage['sources'] = [];
       let engine: 'ollama' | 'rule-based' = 'rule-based';
 
+      const geminiCfg = getGeminiConfig();
+
       if (ollamaStatus.connected) {
         try {
           const history = messages.slice(-8).map((m) => ({
@@ -158,6 +161,28 @@ export function NexusIntelligencePage() {
           replyContent = fallback.content;
           sources = fallback.sources;
           engine = 'rule-based';
+        }
+      } else if (geminiCfg.apiKey) {
+        let systemPrompt =
+          'You are NEXUS Intelligence, a concise, accurate personal operating system assistant. Format replies cleanly in Markdown.';
+        if (useContext) {
+          const ctx = await retrievePersonalContext(user.id, text);
+          sources = ctx.sources;
+          if (ctx.contextText) {
+            systemPrompt += `\n\nUser Personal Context (retrieved with consent):\n${ctx.contextText}`;
+          }
+        }
+        const gemRes = await generateGeminiText({
+          prompt: text,
+          systemInstruction: systemPrompt,
+        });
+        if (gemRes.ok && gemRes.data) {
+          replyContent = gemRes.data;
+          engine = 'rule-based'; // stored under allowed DB engine enum; badge/copy still works
+        } else {
+          const fallback = await generateRuleBasedResponse(user.id, text, useContext);
+          replyContent = `${gemRes.error ? `> _${gemRes.error}_\n\n` : ''}${fallback.content}`;
+          sources = fallback.sources;
         }
       } else {
         const fallback = await generateRuleBasedResponse(user.id, text, useContext);

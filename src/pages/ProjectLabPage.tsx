@@ -369,7 +369,10 @@ export function ProjectLabPage() {
           <Textarea rows={3} placeholder="Description" value={desc} onChange={(e) => setDesc(e.target.value)} />
           <Input placeholder="Technologies (comma-separated: ESP32, C++, MQTT)" value={techInput} onChange={(e) => setTechInput(e.target.value)} />
           {projectSuggestions.technologies.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[10px] text-[var(--nx-text-muted)] mr-1">
+                {projectSuggestions.source === 'gemini' ? 'Gemini AI:' : 'Local:'}
+              </span>
               {projectSuggestions.technologies.map((chip) => (
                 <button
                   key={chip.value}

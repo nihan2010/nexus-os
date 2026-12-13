@@ -1,10 +1,13 @@
+import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/lib/db';
+import { generateGeminiJSON, getGeminiConfig } from '@/services/gemini/client';
 import type { Account, Project, Transaction } from '@/types/nexus';
 
 export interface SuggestionChip {
   label: string;
   value: string;
+  origin?: 'local' | 'gemini';
 }
 
 export interface FormSuggestionsResult {
@@ -13,6 +16,7 @@ export interface FormSuggestionsResult {
   account: SuggestionChip[];
   technologies: SuggestionChip[];
   tags: SuggestionChip[];
+  source: 'local' | 'gemini';
 }
 
 export function computeFormSuggestions(params: {
@@ -29,12 +33,12 @@ export function computeFormSuggestions(params: {
     account: [],
     technologies: [],
     tags: [],
+    source: 'local',
   };
 
   if (formType === 'finance_expense') {
     const desc = `${values.description || ''} ${values.merchant || ''}`.toLowerCase();
 
-    // Keyword-matched category suggestions
     const kwCategories: string[] = [];
     if (/swiggy|zomato|food|coffee|lunch|dinner|restaurant/.test(desc)) kwCategories.push('Food & Dining');
     if (/uber|ola|fuel|petrol|metro|cab|auto/.test(desc)) kwCategories.push('Transport');
@@ -42,7 +46,6 @@ export function computeFormSuggestions(params: {
     if (/wifi|electricity|rent|bill|recharge/.test(desc)) kwCategories.push('Bills & Utilities');
     if (/esp32|arduino|sensor|pcb|component/.test(desc)) kwCategories.push('Hardware & Components');
 
-    // Historical top categories
     const catFreq: Record<string, number> = {};
     const amtFreq: Record<string, number> = {};
     for (const tx of transactions) {
@@ -61,19 +64,19 @@ export function computeFormSuggestions(params: {
       new Set([...kwCategories, ...topCats, 'Food & Dining', 'Transport', 'Bills & Utilities', 'General'])
     ).slice(0, 5);
 
-    out.category = uniqueCats.map((c) => ({ label: c, value: c }));
+    out.category = uniqueCats.map((c) => ({ label: c, value: c, origin: 'local' }));
 
     const topAmts = Object.entries(amtFreq)
       .sort((a, b) => b[1] - a[1])
       .map(([a]) => a);
 
     const uniqueAmts = Array.from(new Set([...topAmts, '100', '250', '500', '1000'])).slice(0, 4);
-    out.amount = uniqueAmts.map((a) => ({ label: `₹${a}`, value: a }));
+    out.amount = uniqueAmts.map((a) => ({ label: `₹${a}`, value: a, origin: 'local' }));
 
     out.account = accounts
       .filter((a) => !a.is_archived)
       .slice(0, 4)
-      .map((a) => ({ label: a.name, value: a.id }));
+      .map((a) => ({ label: a.name, value: a.id, origin: 'local' }));
   }
 
   if (formType === 'project_create') {
@@ -104,9 +107,13 @@ export function computeFormSuggestions(params: {
 
     out.technologies = Array.from(suggestedTechs)
       .slice(0, 6)
-      .map((t) => ({ label: `+ ${t}`, value: t }));
+      .map((t) => ({ label: `+ ${t}`, value: t, origin: 'local' }));
 
-    out.amount = ['500', '1500', '5000', '15000'].map((b) => ({ label: `₹${b}`, value: b }));
+    out.amount = ['500', '1500', '5000', '15000'].map((b) => ({
+      label: `₹${b}`,
+      value: b,
+      origin: 'local',
+    }));
   }
 
   return out;
@@ -126,11 +133,80 @@ export function useFormSuggestions(params: {
   const projects =
     useLiveQuery(() => (userId ? db.projects.where('user_id').equals(userId).toArray() : []), [userId]) || [];
 
-  return computeFormSuggestions({
+  const localSuggestions = computeFormSuggestions({
     formType,
     values,
     transactions,
     accounts,
     projects,
   });
+
+  const [aiChips, setAiChips] = useState<{
+    category?: SuggestionChip[];
+    technologies?: SuggestionChip[];
+  } | null>(null);
+
+  const querySeed =
+    formType === 'finance_expense'
+      ? `${values.description || ''} ${values.merchant || ''}`.trim()
+      : `${values.name || ''} ${values.description || ''}`.trim();
+
+  useEffect(() => {
+    const cfg = getGeminiConfig();
+    if (!cfg.apiKey || querySeed.length < 4) {
+      setAiChips(null);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      const prompt =
+        formType === 'finance_expense'
+          ? `Suggest up to 3 concise expense categories for: "${querySeed}". Return JSON {"categories": string[]}.`
+          : `Suggest up to 4 concise technologies/tools for project "${querySeed}" (${values.category || 'software'}). Return JSON {"technologies": string[]}.`;
+
+      const res = await generateGeminiJSON<{ categories?: string[]; technologies?: string[] }>({
+        prompt,
+        validate: (raw) =>
+          raw && typeof raw === 'object' ? (raw as { categories?: string[]; technologies?: string[] }) : null,
+      });
+
+      if (res.ok && res.data) {
+        setAiChips({
+          category: (res.data.categories || []).slice(0, 3).map((c) => ({
+            label: c,
+            value: c,
+            origin: 'gemini',
+          })),
+          technologies: (res.data.technologies || []).slice(0, 4).map((t) => ({
+            label: `+ ${t}`,
+            value: t,
+            origin: 'gemini',
+          })),
+        });
+      }
+    }, 650);
+
+    return () => clearTimeout(timer);
+  }, [formType, querySeed, values.category]);
+
+  if (!aiChips) return localSuggestions;
+
+  const mergeUnique = (aiList: SuggestionChip[] = [], localList: SuggestionChip[]) => {
+    const seen = new Set<string>();
+    const merged: SuggestionChip[] = [];
+    for (const item of [...aiList, ...localList]) {
+      if (!seen.has(item.value.toLowerCase())) {
+        seen.add(item.value.toLowerCase());
+        merged.push(item);
+      }
+    }
+    return merged.slice(0, 6);
+  };
+
+  return {
+    ...localSuggestions,
+    category: mergeUnique(aiChips.category, localSuggestions.category),
+    technologies: mergeUnique(aiChips.technologies, localSuggestions.technologies),
+    source: (aiChips.category?.length || aiChips.technologies?.length) ? 'gemini' : 'local',
+  };
 }

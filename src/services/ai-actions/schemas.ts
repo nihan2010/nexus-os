@@ -3,39 +3,50 @@ import { z } from 'zod';
 export const AddExpenseActionSchema = z.object({
   type: z.literal('add_expense'),
   amount: z.number().positive('Amount must be greater than 0'),
+  currency: z.string().default('INR'),
   category: z.string().min(1).default('General'),
-  description: z.string().min(1).default('Expense'),
-  merchant: z.string().optional(),
-  accountName: z.string().optional(),
+  account: z.string().optional(),
+  note: z.string().min(1).default('Expense'),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 });
 
-export const AddProjectActionSchema = z.object({
-  type: z.literal('add_project'),
-  name: z.string().min(1, 'Project name is required'),
+export const AddIncomeActionSchema = z.object({
+  type: z.literal('add_income'),
+  amount: z.number().positive('Amount must be greater than 0'),
+  currency: z.string().default('INR'),
+  category: z.string().min(1).default('Income'),
+  account: z.string().optional(),
+  note: z.string().min(1).default('Income'),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+});
+
+export const CreateProjectActionSchema = z.object({
+  type: z.literal('create_project'),
+  title: z.string().min(1, 'Project title is required'),
   category: z
     .enum(['electronics', 'esp32', 'arduino', 'software', 'website', 'client', 'other'])
     .default('software'),
-  description: z.string().default(''),
-  technologies: z.array(z.string()).default([]),
   budget: z.number().min(0).default(0),
+  notes: z.string().default(''),
+  status: z.enum(['planning', 'active', 'paused', 'completed', 'archived']).default('active'),
+  technologies: z.array(z.string()).default([]),
 });
 
-export const AddTaskActionSchema = z.object({
-  type: z.literal('add_task'),
+export const CreateTaskActionSchema = z.object({
+  type: z.literal('create_task'),
   title: z.string().min(1, 'Task title is required'),
   priority: z.enum(['low', 'medium', 'high', 'urgent']).default('medium'),
   dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  recurrence: z.enum(['none', 'daily', 'weekly', 'monthly']).default('none'),
+  projectOrTag: z.string().optional(),
 });
 
-export const CreateMemoryActionSchema = z.object({
-  type: z.literal('create_memory'),
+export const AddMemoryActionSchema = z.object({
+  type: z.literal('add_memory'),
   title: z.string().min(1, 'Memory title is required'),
   content: z.string().default(''),
-  memoryType: z.enum(['note', 'idea', 'link', 'image', 'pdf', 'document']).default('note'),
-  category: z.string().default('General'),
   tags: z.array(z.string()).default([]),
+  category: z.string().default('General'),
+  memoryType: z.enum(['note', 'idea', 'link', 'image', 'pdf', 'document']).default('note'),
 });
 
 export const NavigateActionSchema = z.object({
@@ -59,9 +70,10 @@ export const NavigateActionSchema = z.object({
 
 export const NexusActionSchema = z.discriminatedUnion('type', [
   AddExpenseActionSchema,
-  AddProjectActionSchema,
-  AddTaskActionSchema,
-  CreateMemoryActionSchema,
+  AddIncomeActionSchema,
+  CreateProjectActionSchema,
+  CreateTaskActionSchema,
+  AddMemoryActionSchema,
   NavigateActionSchema,
 ]);
 
@@ -73,5 +85,5 @@ export interface ParsedActionResult {
   missingField?: string;
   followupPrompt?: string;
   partialDraft?: Record<string, unknown>;
-  engine: 'ollama' | 'rule-based';
+  engine: 'gemini' | 'ollama' | 'rule-based';
 }
