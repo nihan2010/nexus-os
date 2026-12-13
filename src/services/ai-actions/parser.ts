@@ -240,11 +240,9 @@ export function parseCommandRuleBased(input: string): ParsedActionResult {
 
 export async function parseCommandWithAI(params: {
   input: string;
-  ollamaUrl?: string;
-  ollamaModel?: string;
   contextHints?: { accounts?: string[]; projects?: string[]; categories?: string[] };
 }): Promise<ParsedActionResult> {
-  const { input, ollamaUrl, ollamaModel, contextHints } = params;
+  const { input, contextHints } = params;
 
   // 1. Try Gemini free-tier structured JSON if configured & online
   const geminiCfg = getGeminiConfig();
@@ -285,47 +283,6 @@ export async function parseCommandWithAI(params: {
       if (validated.success) {
         return { status: 'ready', action: validated.data, engine: 'gemini' };
       }
-    }
-  }
-
-  // 2. Try local Ollama if configured
-  if (ollamaUrl) {
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 3500);
-      const cleanUrl = ollamaUrl.replace(/\/+$/, '');
-      const res = await fetch(`${cleanUrl}/api/chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller.signal,
-        body: JSON.stringify({
-          model: ollamaModel || 'llama3.2',
-          stream: false,
-          format: 'json',
-          messages: [
-            {
-              role: 'system',
-              content:
-                'Extract one JSON object matching add_expense, add_income, create_project, create_task, add_memory, or navigate. Return ONLY valid JSON.',
-            },
-            { role: 'user', content: input },
-          ],
-        }),
-      });
-      clearTimeout(timeout);
-
-      if (res.ok) {
-        const data = (await res.json()) as { message?: { content?: string } };
-        if (data.message?.content) {
-          const parsedJson = JSON.parse(data.message.content);
-          const validated = NexusActionSchema.safeParse(parsedJson);
-          if (validated.success) {
-            return { status: 'ready', action: validated.data, engine: 'ollama' };
-          }
-        }
-      }
-    } catch {
-      // Fall back cleanly to deterministic rule-based parser
     }
   }
 

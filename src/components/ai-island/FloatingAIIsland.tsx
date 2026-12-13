@@ -45,10 +45,6 @@ export function FloatingAIIsland() {
   const navigate = useNavigate();
   const userId = user?.id || '';
 
-  const settings = useLiveQuery(
-    () => (userId ? db.settings.where('user_id').equals(userId).first() : undefined),
-    [userId]
-  );
   const accounts = useLiveQuery(
     () => (userId ? db.accounts.where('user_id').equals(userId).toArray() : []),
     [userId]
@@ -201,8 +197,6 @@ export function FloatingAIIsland() {
 
       const parsed = await parseCommandWithAI({
         input: rawText,
-        ollamaUrl: settings?.ollama_url,
-        ollamaModel: settings?.ollama_model,
         contextHints: {
           accounts: accounts.filter((a) => !a.is_archived).map((a) => a.name),
           projects: projects.map((p) => p.name),

@@ -40,8 +40,6 @@ export function SettingsBackupPage() {
   const settings = useLiveQuery(() => db.settings.where('user_id').equals(userId).first(), [userId]);
   const conflicts = useLiveQuery(() => db.sync_conflicts.toArray(), []) || [];
 
-  const [ollamaUrl, setOllamaUrl] = useState(settings?.ollama_url || 'http://localhost:11434');
-  const [ollamaModel, setOllamaModel] = useState(settings?.ollama_model || 'llama3.2');
   const [aiConsent, setAiConsent] = useState(settings?.ai_context_consent || false);
 
   const sbConfig = getSupabaseConfig();
@@ -57,16 +55,12 @@ export function SettingsBackupPage() {
   const [restorePayload, setRestorePayload] = useState<BackupPayload | null>(null);
   const [restoreMode, setRestoreMode] = useState<'skip_duplicates' | 'overwrite_duplicates'>('skip_duplicates');
 
-  const saveAISettings = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const saveAISettings = async (consentValue: boolean) => {
     if (!settings) return;
     await upsertRecord('settings', {
       ...settings,
-      ollama_url: ollamaUrl.trim() || 'http://localhost:11434',
-      ollama_model: ollamaModel.trim() || 'llama3.2',
-      ai_context_consent: aiConsent,
+      ai_context_consent: consentValue,
     });
-    toast.success('AI settings saved');
   };
 
   const handleSaveCloud = (e: React.FormEvent) => {
@@ -173,41 +167,13 @@ export function SettingsBackupPage() {
         </Card>
       )}
 
-      {/* Ollama AI Settings */}
-      <Card>
-        <form onSubmit={saveAISettings} className="space-y-3">
-          <div className="flex items-center gap-2 text-sm font-semibold">
-            <Bot className="h-4 w-4 text-[#A855F7]" /> NEXUS Intelligence (Ollama)
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label className="text-xs text-[var(--nx-text-muted)]">Ollama Endpoint</label>
-              <Input value={ollamaUrl} onChange={(e) => setOllamaUrl(e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs text-[var(--nx-text-muted)]">Model Name</label>
-              <Input value={ollamaModel} onChange={(e) => setOllamaModel(e.target.value)} />
-            </div>
-          </div>
-          <label className="flex items-center gap-2 text-xs text-[var(--nx-text-muted)] cursor-pointer">
-            <input
-              type="checkbox"
-              checked={aiConsent}
-              onChange={(e) => setAiConsent(e.target.checked)}
-              className="accent-[#A855F7]"
-            />
-            Allow Personal Context Retrieval (only sends snippets when enabled)
-          </label>
-          <Button type="submit" size="sm">Save AI Preferences</Button>
-        </form>
-      </Card>
-
       {/* Gemini Free-Tier AI Settings */}
       <Card>
         <form
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
             saveLocalGeminiConfig(geminiKey, geminiModel);
+            await saveAISettings(aiConsent);
             toast.success('Gemini settings saved locally.');
           }}
           className="space-y-3"
@@ -252,6 +218,15 @@ export function SettingsBackupPage() {
               />
             </div>
           </div>
+          <label className="flex items-center gap-2 text-xs text-[var(--nx-text-muted)] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={aiConsent}
+              onChange={(e) => setAiConsent(e.target.checked)}
+              className="accent-[#A855F7]"
+            />
+            Allow Personal Context Retrieval (only sends snippets when enabled)
+          </label>
           <div className="flex flex-wrap gap-2">
             <Button type="submit" size="sm">Save Gemini Config</Button>
             <Button

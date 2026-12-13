@@ -11,17 +11,13 @@ import {
   Search,
   Bot,
   ShieldAlert,
-  RefreshCw,
 } from 'lucide-react';
 import { db } from '@/lib/db';
 import { useAuth } from '@/contexts/AuthContext';
 import { deleteRecord, upsertRecord } from '@/lib/sync';
 import {
-  checkOllamaStatus,
   generateRuleBasedResponse,
-  queryOllamaChat,
   retrievePersonalContext,
-  type OllamaStatus,
 } from '@/lib/ai';
 import { generateGeminiText, getGeminiConfig } from '@/services/gemini/client';
 import { generateId, nowISO } from '@/lib/utils';
@@ -43,20 +39,10 @@ export function NexusIntelligencePage() {
   const [searchConv, setSearchConv] = useState('');
   const [prompt, setPrompt] = useState('');
   const [sending, setSending] = useState(false);
-  const [ollamaStatus, setOllamaStatus] = useState<OllamaStatus>({ connected: false, models: [] });
   const [useContext, setUseContext] = useState(false);
 
-  const ollamaUrl = settings?.ollama_url || 'http://localhost:11434';
-  const activeModel = settings?.ollama_model || 'llama3.2';
-
-  const refreshOllama = async () => {
-    const status = await checkOllamaStatus(ollamaUrl);
-    setOllamaStatus(status);
-  };
-
-  useEffect(() => {
-    void refreshOllama();
-  }, [ollamaUrl]);
+  const geminiCfg = getGeminiConfig();
+  const activeModel = geminiCfg.model;
 
   useEffect(() => {
     if (settings) {
@@ -123,7 +109,7 @@ export function NexusIntelligencePage() {
         role: 'user',
         content: text,
         sources: [],
-        engine: ollamaStatus.connected ? 'ollama' : 'rule-based',
+        engine: 'rule-based',
         created_at: now,
         updated_at: now,
       };
@@ -131,38 +117,9 @@ export function NexusIntelligencePage() {
 
       let replyContent = '';
       let sources: AIMessage['sources'] = [];
-      let engine: 'ollama' | 'rule-based' = 'rule-based';
+      const engine: 'ollama' | 'rule-based' = 'rule-based';
 
-      const geminiCfg = getGeminiConfig();
-
-      if (ollamaStatus.connected) {
-        try {
-          const history = messages.slice(-8).map((m) => ({
-            role: m.role,
-            content: m.content,
-          }));
-          let systemPrompt =
-            'You are NEXUS Intelligence, a concise, accurate personal operating system assistant.';
-          if (useContext) {
-            const ctx = await retrievePersonalContext(user.id, text);
-            sources = ctx.sources;
-            if (ctx.contextText) {
-              systemPrompt += `\n\nUser Personal Context (retrieved with consent):\n${ctx.contextText}`;
-            }
-          }
-          replyContent = await queryOllamaChat({
-            baseUrl: ollamaUrl,
-            model: ollamaStatus.models.includes(activeModel) ? activeModel : ollamaStatus.models[0] || activeModel,
-            messages: [{ role: 'system', content: systemPrompt }, ...history, { role: 'user', content: text }],
-          });
-          engine = 'ollama';
-        } catch {
-          const fallback = await generateRuleBasedResponse(user.id, text, useContext);
-          replyContent = fallback.content;
-          sources = fallback.sources;
-          engine = 'rule-based';
-        }
-      } else if (geminiCfg.apiKey) {
+      if (geminiCfg.apiKey) {
         let systemPrompt =
           'You are NEXUS Intelligence, a concise, accurate personal operating system assistant. Format replies cleanly in Markdown.';
         if (useContext) {
@@ -178,7 +135,6 @@ export function NexusIntelligencePage() {
         });
         if (gemRes.ok && gemRes.data) {
           replyContent = gemRes.data;
-          engine = 'rule-based'; // stored under allowed DB engine enum; badge/copy still works
         } else {
           const fallback = await generateRuleBasedResponse(user.id, text, useContext);
           replyContent = `${gemRes.error ? `> _${gemRes.error}_\n\n` : ''}${fallback.content}`;
@@ -188,7 +144,6 @@ export function NexusIntelligencePage() {
         const fallback = await generateRuleBasedResponse(user.id, text, useContext);
         replyContent = fallback.content;
         sources = fallback.sources;
-        engine = 'rule-based';
       }
 
       const aiNow = nowISO();
@@ -265,10 +220,10 @@ export function NexusIntelligencePage() {
           <div className="flex items-center gap-2">
             <Bot className="h-4 w-4 text-[#A855F7]" />
             <span className="text-sm font-semibold">NEXUS Intelligence</span>
-            {ollamaStatus.connected ? (
-              <Badge variant="success">Ollama Connected ({activeModel})</Badge>
+            {geminiCfg.apiKey ? (
+              <Badge variant="success">Gemini Connected ({activeModel})</Badge>
             ) : (
-              <Badge variant="warning">Ollama Offline • Rule-Based Mode</Badge>
+              <Badge variant="warning">Gemini Unconfigured • Rule-Based Mode</Badge>
             )}
           </div>
 
@@ -282,9 +237,6 @@ export function NexusIntelligencePage() {
               />
               Personal Context Consent
             </label>
-            <Button size="icon" variant="ghost" onClick={() => void refreshOllama()} title="Check Ollama">
-              <RefreshCw className="h-3.5 w-3.5" />
-            </Button>
           </div>
         </div>
 
@@ -295,11 +247,11 @@ export function NexusIntelligencePage() {
               <Sparkles className="h-8 w-8 text-[#A855F7]" />
               <h3 className="text-sm font-semibold">Ask NEXUS Intelligence</h3>
               <p className="text-xs text-[var(--nx-text-muted)]">
-                Connect local Ollama for private LLM reasoning, or enable Personal Context Consent to query your tasks, finances, and projects using deterministic rule-based intelligence.
+                Powered by free-tier Gemini AI, or enable Personal Context Consent to query your tasks, finances, and projects using deterministic rule-based intelligence.
               </p>
-              {!ollamaStatus.connected && (
+              {!geminiCfg.apiKey && (
                 <div className="flex items-center gap-1.5 text-[11px] text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-1.5">
-                  <ShieldAlert className="h-3.5 w-3.5" /> Ollama not detected at {ollamaUrl}
+                  <ShieldAlert className="h-3.5 w-3.5" /> Add your Gemini API key in Settings &amp; Backup to enable AI chat
                 </div>
               )}
             </div>
