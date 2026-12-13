@@ -17,8 +17,13 @@ export function getGeminiConfig(): {
   const envKey = import.meta.env.VITE_GEMINI_API_KEY?.trim() || '';
   const envModel = import.meta.env.VITE_GEMINI_MODEL?.trim() || '';
 
-  const localModel =
+  const localModelRaw =
     typeof window !== 'undefined' ? window.localStorage.getItem(LOCAL_MODEL_STORAGE)?.trim() || '' : '';
+  const isDeprecated = /^gemini-2\./i.test(localModelRaw);
+  if (isDeprecated && typeof window !== 'undefined') {
+    window.localStorage.setItem(LOCAL_MODEL_STORAGE, 'gemini-4-hydrogen');
+  }
+  const localModel = isDeprecated ? 'gemini-4-hydrogen' : localModelRaw;
   const model = localModel || envModel || 'gemini-4-hydrogen';
 
   if (envKey) {

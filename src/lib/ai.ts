@@ -118,10 +118,10 @@ export async function generateRuleBasedResponse(
   if (!usePersonalContext) {
     return {
       content:
-        `### Rule-Based Assistant (Ollama Offline)\n\n` +
-        `Local Ollama is not connected, and **Personal Context Retrieval** is currently disabled.\n\n` +
+        `### Rule-Based Assistant (Gemini Unavailable)\n\n` +
+        `Gemini AI is not connected, and **Personal Context Retrieval** is currently disabled.\n\n` +
         `- Enable **Personal Context** in the chat bar to query your stored tasks, finances, projects, and memories offline.\n` +
-        `- Or start Ollama locally (\`ollama serve\`) and configure your model in Settings for full LLM responses.`,
+        `- Or add your free Gemini API key in **Settings & Backup** for full AI responses.`,
       sources: [],
     };
   }
@@ -179,14 +179,14 @@ export async function generateRuleBasedResponse(
 
   return {
     content:
-      `### Rule-Based Intelligence (Ollama Unavailable)\n\n` +
+      `### Rule-Based Intelligence (Gemini Unavailable)\n\n` +
       `Here is a deterministic summary of your workspace:\n` +
       `- **Memories:** ${memories.length} stored\n` +
       `- **Open Tasks:** ${tasks.filter((t) => t.status !== 'done').length}\n` +
       `- **Active Projects:** ${projects.filter((p) => p.status === 'active').length}\n` +
       `- **Habits Tracked:** ${habits.length}\n` +
       `- **Transactions:** ${transactions.length}\n\n` +
-      `Try asking about **tasks**, **finances**, or **projects**, or connect a local Ollama instance for natural-language reasoning.`,
+      `Try asking about **tasks**, **finances**, or **projects**, or configure your Gemini API key in Settings for natural-language reasoning.`,
     sources,
   };
 }
