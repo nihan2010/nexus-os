@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import {
   LayoutDashboard,
   Sparkles,
@@ -27,6 +28,7 @@ import {
 import { useAuth } from '@/contexts/AuthContext';
 import { processSyncQueue, pullFromCloud, subscribeSyncState, type SyncState } from '@/lib/sync';
 import { cn } from '@/lib/utils';
+import { LIQUID_SPRING } from '@/lib/motion';
 import { GlobalSearchModal } from './GlobalSearchModal';
 import { FloatingAIIsland } from '@/components/ai-island/FloatingAIIsland';
 import { toast } from 'sonner';
@@ -140,7 +142,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Desktop Collapsible Sidebar */}
       <aside
         className={cn(
-          'hidden md:flex flex-col border-r border-[var(--nx-border)] bg-[var(--nx-sidebar)] transition-all duration-200 shrink-0 sticky top-0 h-screen',
+          'hidden md:flex flex-col nexus-glass-subtle border-r border-t-0 border-b-0 border-l-0 transition-all duration-200 shrink-0 sticky top-0 h-screen',
           collapsed ? 'w-[72px]' : 'w-60'
         )}
       >
@@ -169,24 +171,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <nav className="flex-1 overflow-y-auto p-2.5 space-y-1 nexus-scrollbar">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
+            const isActive =
+              item.to === '/'
+                ? location.pathname === '/'
+                : location.pathname.startsWith(item.to);
             return (
               <NavLink
                 key={item.to}
                 to={item.to}
                 end={item.to === '/'}
                 title={collapsed ? item.label : undefined}
-                className={({ isActive }) =>
-                  cn(
-                    'flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-all',
-                    isActive
-                      ? 'bg-[#A855F7]/15 text-[#C084FC] border border-[#A855F7]/30'
-                      : 'text-[var(--nx-text-muted)] hover:bg-[var(--nx-border)]/30 hover:text-[var(--nx-text)] border border-transparent',
-                    collapsed && 'justify-center px-0'
-                  )
-                }
+                className={cn(
+                  'relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors',
+                  isActive
+                    ? 'text-[#E9D5FF]'
+                    : 'text-[var(--nx-text-muted)] hover:bg-white/5 hover:text-[var(--nx-text)]',
+                  collapsed && 'justify-center px-0'
+                )}
               >
-                <Icon className="h-4 w-4 shrink-0" />
-                {!collapsed && <span className="truncate">{item.label}</span>}
+                {isActive && (
+                  <motion.div
+                    layoutId="nexus-sidebar-pill"
+                    transition={LIQUID_SPRING}
+                    className="absolute inset-0 rounded-xl bg-[#A855F7]/18 border border-[#A855F7]/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]"
+                  />
+                )}
+                <Icon className="relative z-10 h-4 w-4 shrink-0" />
+                {!collapsed && <span className="relative z-10 truncate">{item.label}</span>}
               </NavLink>
             );
           })}
@@ -217,7 +228,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main Content Area */}
       <div className="flex flex-1 flex-col min-w-0 pb-20 md:pb-0">
         {/* Top Bar */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-[var(--nx-border)] bg-[var(--nx-bg)]/85 px-4 md:px-6 backdrop-blur-md">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 nexus-glass-subtle border-t-0 border-l-0 border-r-0 px-4 md:px-6">
           <div className="flex items-center gap-3 min-w-0">
             <h1 className="truncate text-base font-semibold tracking-tight">{currentTitle}</h1>
             {user?.isLocalDev && (
@@ -277,29 +288,44 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 p-4 md:p-6 max-w-[1440px] w-full mx-auto">
+        <motion.main
+          key={location.pathname}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={LIQUID_SPRING}
+          className="flex-1 p-4 md:p-6 max-w-[1440px] w-full mx-auto"
+        >
           {children}
-        </main>
+        </motion.main>
       </div>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 flex md:hidden items-center justify-around border-t border-[var(--nx-border)] bg-[var(--nx-sidebar)]/95 px-2 py-2 backdrop-blur-md">
+      <nav className="fixed bottom-0 left-0 right-0 z-40 flex md:hidden items-center justify-around nexus-glass-subtle border-b-0 border-l-0 border-r-0 px-2 py-2">
         {MOBILE_NAV.map((item) => {
           const Icon = item.icon;
+          const isActive =
+            item.to === '/'
+              ? location.pathname === '/'
+              : location.pathname.startsWith(item.to);
           return (
             <NavLink
               key={item.to}
               to={item.to}
               end={item.to === '/'}
-              className={({ isActive }) =>
-                cn(
-                  'flex flex-col items-center gap-0.5 rounded-xl px-3 py-1 text-[10px] font-medium',
-                  isActive ? 'text-[#A855F7]' : 'text-[var(--nx-text-muted)]'
-                )
-              }
+              className={cn(
+                'relative flex flex-col items-center gap-0.5 rounded-xl px-3 py-1 text-[10px] font-medium transition-colors',
+                isActive ? 'text-[#E9D5FF]' : 'text-[var(--nx-text-muted)]'
+              )}
             >
-              <Icon className="h-4 w-4" />
-              <span>{item.label}</span>
+              {isActive && (
+                <motion.div
+                  layoutId="nexus-mobile-pill"
+                  transition={LIQUID_SPRING}
+                  className="absolute inset-0 rounded-xl bg-[#A855F7]/20 border border-[#A855F7]/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]"
+                />
+              )}
+              <Icon className="relative z-10 h-4 w-4" />
+              <span className="relative z-10">{item.label}</span>
             </NavLink>
           );
         })}

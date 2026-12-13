@@ -10,6 +10,7 @@ import { parseCommandWithAI } from '@/services/ai-actions/parser';
 import { executeNexusAction } from '@/services/ai-actions/executor';
 import { NexusActionSchema, type ParsedActionResult } from '@/services/ai-actions/schemas';
 import { cn } from '@/lib/utils';
+import { LIQUID_SPRING } from '@/lib/motion';
 
 interface SpeechRecognitionEventLike {
   results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }>;
@@ -211,9 +212,10 @@ export function FloatingAIIsland() {
     <div className="fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-lg pointer-events-none flex justify-center">
       <motion.div
         layout
+        transition={LIQUID_SPRING}
         className={cn(
-          'pointer-events-auto nexus-glass rounded-2xl shadow-2xl shadow-black/50 border border-[#292932] overflow-hidden transition-all',
-          expanded ? 'w-full p-3.5' : 'px-3 py-1.5 rounded-full'
+          'pointer-events-auto nexus-glass overflow-hidden',
+          expanded ? 'w-full rounded-3xl p-4' : 'px-3.5 py-1.5 rounded-full'
         )}
       >
         {!expanded ? (

@@ -1,5 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
+import { LIQUID_SPRING } from '@/lib/motion';
 
 export function Card({
   className,
@@ -9,7 +11,7 @@ export function Card({
   return (
     <div
       className={cn(
-        'rounded-2xl border border-[var(--nx-border)] bg-[var(--nx-card)] p-5 transition-colors',
+        'nexus-card p-5 transition-all duration-200 hover:border-white/15',
         className
       )}
       {...props}
@@ -24,16 +26,41 @@ export function GlassCard({
   children,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
+  const [spot, setSpot] = useState<{ x: number; y: number; active: boolean }>({
+    x: 50,
+    y: 50,
+    active: false,
+  });
+
   return (
-    <div
+    <motion.div
+      initial={{ opacity: 0, y: 10, scale: 0.985 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={LIQUID_SPRING}
+      onMouseMove={(e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        setSpot({
+          x: ((e.clientX - rect.left) / rect.width) * 100,
+          y: ((e.clientY - rect.top) / rect.height) * 100,
+          active: true,
+        });
+      }}
+      onMouseLeave={() => setSpot((s) => ({ ...s, active: false }))}
       className={cn(
-        'nexus-glass rounded-2xl p-5 transition-all',
+        'nexus-glass rounded-2xl p-5 overflow-hidden transition-all',
         className
       )}
-      {...props}
+      {...(props as Record<string, unknown>)}
     >
-      {children}
-    </div>
+      <div
+        className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+        style={{
+          opacity: spot.active ? 1 : 0,
+          background: `radial-gradient(360px circle at ${spot.x}% ${spot.y}%, rgba(255, 255, 255, 0.08), transparent 65%)`,
+        }}
+      />
+      <div className="relative z-10">{children}</div>
+    </motion.div>
   );
 }
 
@@ -209,31 +236,42 @@ export function Modal({
   children: React.ReactNode;
   maxWidth?: string;
 }) {
-  if (!open) return null;
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-      onClick={onClose}
-    >
-      <div
-        className={cn(
-          'w-full rounded-2xl border border-[var(--nx-border)] bg-[var(--nx-card)] p-6 shadow-2xl max-h-[90vh] overflow-y-auto nexus-scrollbar',
-          maxWidth
-        )}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-[var(--nx-text)]">{title}</h2>
-          <button
-            onClick={onClose}
-            className="rounded-lg p-1 text-[var(--nx-text-muted)] hover:bg-[var(--nx-border)]/50 hover:text-[var(--nx-text)]"
-            aria-label="Close modal"
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md"
+          onClick={onClose}
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.94, y: 14 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 8 }}
+            transition={LIQUID_SPRING}
+            className={cn(
+              'nexus-glass w-full rounded-2xl p-6 max-h-[90vh] overflow-y-auto nexus-scrollbar',
+              maxWidth
+            )}
+            onClick={(e) => e.stopPropagation()}
           >
-            ✕
-          </button>
-        </div>
-        {children}
-      </div>
-    </div>
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-base font-semibold text-[var(--nx-text)]">{title}</h2>
+              <button
+                onClick={onClose}
+                className="rounded-lg p-1 text-[var(--nx-text-muted)] hover:bg-white/10 hover:text-[var(--nx-text)] cursor-pointer"
+                aria-label="Close modal"
+              >
+                ✕
+              </button>
+            </div>
+            {children}
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

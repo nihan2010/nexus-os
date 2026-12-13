@@ -10,10 +10,14 @@
     --nx-text: #F5F5F5;
     --nx-text-muted: #92929D;
     --nx-border: #292932;
+    --nx-glass-bg: rgba(23, 23, 29, 0.56);
+    --nx-glass-border: rgba(255, 255, 255, 0.11);
+    --nx-glass-highlight: rgba(255, 255, 255, 0.22);
+    --nx-glass-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.65);
   }
 
   html.light {
-    --nx-bg: #F6F7FB;
+    --nx-bg: #F3F4F8;
     --nx-sidebar: #FFFFFF;
     --nx-card: #FFFFFF;
     --nx-accent: #9333EA;
@@ -21,11 +25,19 @@
     --nx-text: #111118;
     --nx-text-muted: #5A5A6B;
     --nx-border: #E2E4EC;
+    --nx-glass-bg: rgba(255, 255, 255, 0.68);
+    --nx-glass-border: rgba(17, 17, 24, 0.08);
+    --nx-glass-highlight: rgba(255, 255, 255, 0.92);
+    --nx-glass-shadow: 0 20px 44px -14px rgba(17, 17, 24, 0.14);
   }
 
   body {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     background-color: var(--nx-bg);
+    background-image:
+      radial-gradient(900px 500px at 15% -10%, rgba(168, 85, 247, 0.12), transparent 60%),
+      radial-gradient(700px 420px at 85% 110%, rgba(139, 92, 246, 0.1), transparent 60%);
+    background-attachment: fixed;
     color: var(--nx-text);
     overflow-x: hidden;
   }
@@ -35,16 +47,37 @@
   }
 }
 
+/* Apple-inspired Liquid Glass Surface */
 .nexus-glass {
-  background: color-mix(in srgb, var(--nx-card) 82%, transparent);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid var(--nx-border);
+  position: relative;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--nx-glass-bg) 92%, rgba(255, 255, 255, 0.08)),
+    var(--nx-glass-bg)
+  );
+  backdrop-filter: blur(28px) saturate(190%) brightness(1.04);
+  -webkit-backdrop-filter: blur(28px) saturate(190%) brightness(1.04);
+  border: 1px solid var(--nx-glass-border);
+  box-shadow:
+    inset 0 1px 0 0 var(--nx-glass-highlight),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.03),
+    var(--nx-glass-shadow);
+}
+
+.nexus-glass-subtle {
+  background: var(--nx-glass-bg);
+  backdrop-filter: blur(22px) saturate(175%);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  border: 1px solid var(--nx-glass-border);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
 }
 
 .nexus-card {
-  background-color: var(--nx-card);
-  border: 1px solid var(--nx-border);
+  background-color: color-mix(in srgb, var(--nx-card) 86%, transparent);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid var(--nx-glass-border);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.08), 0 8px 30px -12px rgba(0, 0, 0, 0.35);
   border-radius: 1rem;
 }
 
