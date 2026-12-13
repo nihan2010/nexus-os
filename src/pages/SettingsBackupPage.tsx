@@ -273,8 +273,8 @@ export function SettingsBackupPage() {
             <div className="flex items-center gap-2 text-sm font-semibold">
               <Cloud className="h-4 w-4 text-[#A855F7]" /> Supabase Cloud Connection
             </div>
-            <Badge variant={sbConfig.source !== 'none' ? 'success' : 'warning'}>
-              {sbConfig.source === 'env' ? 'Configured (.env)' : sbConfig.source === 'runtime' ? 'Configured (Browser)' : 'Not Configured'}
+            <Badge variant="success">
+              {sbConfig.source === 'env' ? 'Configured (.env)' : sbConfig.source === 'runtime' ? 'Configured (Browser)' : 'Connected (Default)'}
             </Badge>
           </div>
           <Input placeholder="https://your-project.supabase.co" value={sbUrl} onChange={(e) => setSbUrl(e.target.value)} />

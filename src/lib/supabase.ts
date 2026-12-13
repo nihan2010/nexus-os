@@ -3,7 +3,11 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 const RUNTIME_URL_KEY = 'nexus_supabase_url';
 const RUNTIME_ANON_KEY = 'nexus_supabase_anon_key';
 
-export function getSupabaseConfig(): { url: string; anonKey: string; source: 'env' | 'runtime' | 'none' } {
+// Public Supabase URL & publishable key (safe for frontend use with RLS enabled)
+const DEFAULT_SUPABASE_URL = 'https://ghsyvjxkjiphkqzicmot.supabase.co';
+const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_V_jQDNCUn11DY0rxB9ekpA_WduIdkph';
+
+export function getSupabaseConfig(): { url: string; anonKey: string; source: 'env' | 'runtime' | 'default' } {
   const envUrl = import.meta.env.VITE_SUPABASE_URL?.trim() || '';
   const envKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim() || '';
 
@@ -19,7 +23,7 @@ export function getSupabaseConfig(): { url: string; anonKey: string; source: 'en
     }
   }
 
-  return { url: '', anonKey: '', source: 'none' };
+  return { url: DEFAULT_SUPABASE_URL, anonKey: DEFAULT_SUPABASE_ANON_KEY, source: 'default' };
 }
 
 export function saveRuntimeSupabaseConfig(url: string, anonKey: string): void {
