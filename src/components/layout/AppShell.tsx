@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   LayoutDashboard,
   Sparkles,
@@ -24,6 +24,9 @@ import {
   WifiOff,
   LogOut,
   AlertTriangle,
+  Menu,
+  X,
+  LayoutGrid,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { processSyncQueue, pullFromCloud, subscribeSyncState, type SyncState } from '@/lib/sync';
@@ -62,6 +65,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
 
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     if (typeof window !== 'undefined') {
@@ -226,10 +230,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex flex-1 flex-col min-w-0 pb-20 md:pb-0">
+      <div className="flex flex-1 flex-col min-w-0 pb-36 md:pb-20">
         {/* Top Bar */}
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 nexus-glass-subtle border-t-0 border-l-0 border-r-0 px-4 md:px-6">
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="md:hidden rounded-xl border border-[var(--nx-border)] bg-[var(--nx-card)] p-2 text-[var(--nx-text)] cursor-pointer"
+              aria-label="Open all modules menu"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
             <h1 className="truncate text-base font-semibold tracking-tight">{currentTitle}</h1>
             {user?.isLocalDev && (
               <button
@@ -300,7 +312,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 flex md:hidden items-center justify-around nexus-glass-subtle border-b-0 border-l-0 border-r-0 px-2 py-2">
+      <nav className="fixed bottom-0 left-0 right-0 z-40 flex md:hidden items-center justify-around nexus-glass-subtle border-b-0 border-l-0 border-r-0 px-2 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         {MOBILE_NAV.map((item) => {
           const Icon = item.icon;
           const isActive =
@@ -313,7 +325,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               to={item.to}
               end={item.to === '/'}
               className={cn(
-                'relative flex flex-col items-center gap-0.5 rounded-xl px-3 py-1 text-[10px] font-medium transition-colors',
+                'relative flex flex-col items-center gap-0.5 rounded-xl px-2.5 py-1 text-[10px] font-medium transition-colors',
                 isActive ? 'text-[#E9D5FF]' : 'text-[var(--nx-text-muted)]'
               )}
             >
@@ -329,7 +341,99 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </NavLink>
           );
         })}
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen(true)}
+          className="flex flex-col items-center gap-0.5 rounded-xl px-2.5 py-1 text-[10px] font-medium text-[var(--nx-text-muted)] hover:text-[var(--nx-text)] cursor-pointer"
+          aria-label="All modules"
+        >
+          <LayoutGrid className="h-4 w-4" />
+          <span>More</span>
+        </button>
       </nav>
+
+      {/* Mobile All-Modules Liquid Glass Drawer */}
+      <AnimatePresence>
+        {mobileMenuOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="fixed inset-0 z-50 md:hidden bg-black/65 backdrop-blur-md flex items-end"
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            <motion.div
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={LIQUID_SPRING}
+              onClick={(e) => e.stopPropagation()}
+              className="nexus-glass w-full rounded-t-3xl p-5 max-h-[85vh] overflow-y-auto nexus-scrollbar space-y-4"
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-sm font-semibold">NEXUS OS Modules</div>
+                  <div className="text-[11px] text-[var(--nx-text-muted)]">
+                    {user?.isLocalDev ? 'Local Dev Mode' : user?.email}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-xl p-2 text-[var(--nx-text-muted)] hover:bg-white/10 cursor-pointer"
+                  aria-label="Close modules drawer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                {NAV_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  const isActive =
+                    item.to === '/'
+                      ? location.pathname === '/'
+                      : location.pathname.startsWith(item.to);
+                  return (
+                    <button
+                      key={item.to}
+                      type="button"
+                      onClick={() => {
+                        navigate(item.to);
+                        setMobileMenuOpen(false);
+                      }}
+                      className={cn(
+                        'flex items-center gap-2.5 rounded-2xl border px-3 py-3 text-left text-xs font-medium transition-all cursor-pointer',
+                        isActive
+                          ? 'bg-[#A855F7]/20 border-[#A855F7]/40 text-[#E9D5FF]'
+                          : 'border-white/10 bg-white/5 text-[var(--nx-text)] hover:bg-white/10'
+                      )}
+                    >
+                      <Icon className="h-4 w-4 shrink-0 text-[#A855F7]" />
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="pt-2 border-t border-white/10 flex items-center justify-between">
+                <span className="text-xs text-[var(--nx-text-muted)] truncate">{user?.displayName}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    void signOut();
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/15 px-3 py-1.5 text-xs font-medium text-red-400 cursor-pointer"
+                >
+                  <LogOut className="h-3.5 w-3.5" /> Sign Out
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <GlobalSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
       <FloatingAIIsland />

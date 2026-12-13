@@ -164,9 +164,9 @@ export function NexusIntelligencePage() {
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 h-[calc(100vh-8.5rem)] min-h-[520px]">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:h-[calc(100vh-8.5rem)] min-h-[520px]">
       {/* Sidebar History */}
-      <Card className="lg:col-span-3 flex flex-col gap-3 p-4 overflow-hidden">
+      <Card className="lg:col-span-3 flex flex-col gap-3 p-4 max-h-52 lg:max-h-none overflow-hidden">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold uppercase tracking-wider text-[var(--nx-text-muted)]">
             Conversations
@@ -214,7 +214,7 @@ export function NexusIntelligencePage() {
       </Card>
 
       {/* Main Chat Panel */}
-      <Card className="lg:col-span-9 flex flex-col p-0 overflow-hidden">
+      <Card className="lg:col-span-9 flex flex-col p-0 overflow-hidden min-h-[420px]">
         {/* Status Header */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--nx-border)] px-4 py-3">
           <div className="flex items-center gap-2">
