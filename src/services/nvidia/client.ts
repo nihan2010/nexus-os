@@ -1,13 +1,12 @@
 export const NVIDIA_FREE_MODELS = [
-  { id: 'google/gemma-3-12b-it', label: 'Gemma 3 12B Instruct (Default / Fast)' },
-  { id: 'google/gemma-3-4b-it', label: 'Gemma 3 4B Instruct (Ultra-Fast)' },
-  { id: 'nvidia/nemotron-3.5-lightning-30b-a3b', label: 'Nemotron 3.5 Lightning 30B' },
-  { id: 'nvidia/nemotron-3.5-bolt-e4b', label: 'Nemotron 3.5 Bolt' },
+  { id: 'nvidia/nemotron-3.5-lightning-30b-a3b', label: 'NVIDIA Nemotron 3.5 Lightning 30B (Default)' },
+  { id: 'nvidia/nemotron-3.5-bolt-e4b', label: 'NVIDIA Nemotron 3.5 Bolt (Fastest)' },
   { id: 'mistralai/mistral-large-4-1t-a52b', label: 'Mistral Large 4 (Deep Reasoning)' },
   { id: 'z-ai/glm-5.3-flash', label: 'GLM 5.3 Flash' },
+  { id: 'google/gemma-3-12b-it', label: 'Gemma 3 12B Instruct' },
 ] as const;
 
-const DEFAULT_NVIDIA_MODEL = 'google/gemma-3-12b-it';
+const DEFAULT_NVIDIA_MODEL = 'nvidia/nemotron-3.5-lightning-30b-a3b';
 const LOCAL_KEY_STORAGE = 'nexus_nvidia_api_key';
 const LOCAL_MODEL_STORAGE = 'nexus_nvidia_model';
 
@@ -21,7 +20,9 @@ export function getNvidiaConfig(): {
 
   const localModelRaw =
     typeof window !== 'undefined' ? window.localStorage.getItem(LOCAL_MODEL_STORAGE)?.trim() || '' : '';
-  const isRetired = /^(meta\/llama-3\.|qwen\/qwen2\.5|mistralai\/mistral-small)/i.test(localModelRaw);
+  const isRetired = /^(meta\/llama-3\.|qwen\/qwen2\.5|mistralai\/mistral-small|google\/gemma-3-12b-it)/i.test(
+    localModelRaw
+  );
   if (isRetired && typeof window !== 'undefined') {
     window.localStorage.setItem(LOCAL_MODEL_STORAGE, DEFAULT_NVIDIA_MODEL);
   }
@@ -55,6 +56,23 @@ export function saveLocalNvidiaConfig(apiKey: string, model: string): void {
 export function clearLocalNvidiaConfig(): void {
   if (typeof window === 'undefined') return;
   window.localStorage.removeItem(LOCAL_KEY_STORAGE);
+}
+
+export async function fetchAccountNvidiaModels(): Promise<string[]> {
+  const cfg = getNvidiaConfig();
+  try {
+    const res = await fetch('/api/nvidia', {
+      method: 'GET',
+      headers: cfg.apiKey ? { Authorization: `Bearer ${cfg.apiKey}` } : {},
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { data?: Array<{ id: string }> };
+    return (data.data || [])
+      .map((m) => m.id)
+      .filter((id) => !/embed|guard|safety|clip|detector|translate|pii|calibration/i.test(id));
+  } catch {
+    return [];
+  }
 }
 
 export interface NvidiaResult<T> {

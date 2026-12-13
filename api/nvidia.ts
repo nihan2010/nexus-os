@@ -1,4 +1,24 @@
 export default async function handler(req: Request): Promise<Response> {
+  const auth = req.headers.get('authorization') || '';
+
+  if (req.method === 'GET') {
+    try {
+      const upstream = await fetch('https://integrate.api.nvidia.com/v1/models', {
+        headers: auth ? { Authorization: auth } : {},
+      });
+      const text = await upstream.text();
+      return new Response(text, {
+        status: upstream.status,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    } catch (err) {
+      return new Response(
+        JSON.stringify({ error: err instanceof Error ? err.message : 'Upstream models fetch failed' }),
+        { status: 502, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+  }
+
   if (req.method !== 'POST') {
     return new Response(JSON.stringify({ error: 'Method not allowed' }), {
       status: 405,
@@ -6,7 +26,6 @@ export default async function handler(req: Request): Promise<Response> {
     });
   }
 
-  const auth = req.headers.get('authorization') || '';
   if (!auth.startsWith('Bearer ')) {
     return new Response(JSON.stringify({ error: 'Missing Authorization header' }), {
       status: 401,

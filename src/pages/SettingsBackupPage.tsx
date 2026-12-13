@@ -16,6 +16,7 @@ import { resolveConflict, upsertRecord } from '@/lib/sync';
 import { clearRuntimeSupabaseConfig, getSupabaseConfig, saveRuntimeSupabaseConfig } from '@/lib/supabase';
 import {
   clearLocalNvidiaConfig,
+  fetchAccountNvidiaModels,
   generateNvidiaText,
   getNvidiaConfig,
   NVIDIA_FREE_MODELS,
@@ -50,6 +51,9 @@ export function SettingsBackupPage() {
   const [nvidiaKey, setNvidiaKey] = useState(nvidiaCfg.source === 'local' ? nvidiaCfg.apiKey : '');
   const [nvidiaModel, setNvidiaModel] = useState(nvidiaCfg.model);
   const [nvidiaTesting, setNvidiaTesting] = useState(false);
+  const [availableNvidiaModels, setAvailableNvidiaModels] = useState<string[]>(
+    NVIDIA_FREE_MODELS.map((m) => m.id)
+  );
 
   const [restorePreview, setRestorePreview] = useState<RestorePreview | null>(null);
   const [restorePayload, setRestorePayload] = useState<BackupPayload | null>(null);
@@ -201,11 +205,14 @@ export function SettingsBackupPage() {
                 value={nvidiaModel}
                 onChange={(e) => setNvidiaModel(e.target.value)}
               >
-                {NVIDIA_FREE_MODELS.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.label}
-                  </option>
-                ))}
+                {availableNvidiaModels.map((id) => {
+                  const known = NVIDIA_FREE_MODELS.find((m) => m.id === id);
+                  return (
+                    <option key={id} value={id}>
+                      {known ? known.label : id}
+                    </option>
+                  );
+                })}
               </select>
             </div>
             <div className="space-y-1">
@@ -247,6 +254,26 @@ export function SettingsBackupPage() {
               }}
             >
               {nvidiaTesting ? 'Testing...' : 'Test Connection'}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={async () => {
+                saveLocalNvidiaConfig(nvidiaKey, nvidiaModel);
+                const list = await fetchAccountNvidiaModels();
+                if (list.length > 0) {
+                  setAvailableNvidiaModels(list);
+                  if (!list.includes(nvidiaModel)) {
+                    setNvidiaModel(list[0]);
+                  }
+                  toast.success(`Loaded ${list.length} active NVIDIA models`);
+                } else {
+                  toast.error('Could not load model list');
+                }
+              }}
+            >
+              Load Models
             </Button>
             {nvidiaCfg.source === 'local' && (
               <Button
