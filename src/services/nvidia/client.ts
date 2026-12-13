@@ -162,6 +162,112 @@ export async function generateNvidiaText(params: {
   }
 }
 
+export async function streamNvidiaChat(params: {
+  messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
+  model?: string;
+  onToken: (accumulated: string) => void;
+  timeoutMs?: number;
+}): Promise<NvidiaResult<string>> {
+  const cfg = getNvidiaConfig();
+  if (!cfg.apiKey) {
+    return { ok: false, unconfigured: true, error: 'NVIDIA API key is not configured.' };
+  }
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return { ok: false, error: 'Device is offline.' };
+  }
+
+  const targetModel = params.model || cfg.model;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), params.timeoutMs ?? 20000);
+
+  try {
+    const res = await fetch('/api/nvidia', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${cfg.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: targetModel,
+        messages: params.messages,
+        temperature: 0.6,
+        max_tokens: 1024,
+        stream: true,
+      }),
+      signal: controller.signal,
+    });
+
+    if (res.status === 429) {
+      return {
+        ok: false,
+        rateLimited: true,
+        error: 'NVIDIA API rate limit (429) reached. Using local fallback.',
+      };
+    }
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      return {
+        ok: false,
+        error: `NVIDIA API error (${res.status}): ${errText.slice(0, 140) || res.statusText}`,
+      };
+    }
+
+    if (!res.body) {
+      // Fallback to JSON if body stream isn't exposed
+      const json = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
+      const full = json.choices?.[0]?.message?.content?.trim() || '';
+      if (full) params.onToken(full);
+      return full ? { ok: true, data: full } : { ok: false, error: 'Empty response from NVIDIA AI.' };
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let accumulated = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed || !trimmed.startsWith('data:')) continue;
+        const payload = trimmed.slice(5).trim();
+        if (payload === '[DONE]') continue;
+        try {
+          const parsed = JSON.parse(payload) as {
+            choices?: Array<{ delta?: { content?: string } }>;
+          };
+          const delta = parsed.choices?.[0]?.delta?.content;
+          if (delta) {
+            accumulated += delta;
+            params.onToken(accumulated);
+          }
+        } catch {
+          // ignore partial SSE JSON frames
+        }
+      }
+    }
+
+    if (!accumulated.trim()) {
+      return { ok: false, error: 'Empty stream from NVIDIA AI.' };
+    }
+    return { ok: true, data: accumulated.trim() };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'NVIDIA stream failed.',
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function generateNvidiaJSON<T>(params: {
   prompt: string;
   systemInstruction?: string;

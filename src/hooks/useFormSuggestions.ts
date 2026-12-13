@@ -19,6 +19,11 @@ export interface FormSuggestionsResult {
   source: 'local' | 'nvidia';
 }
 
+const suggestionMemoryCache = new Map<
+  string,
+  { category?: SuggestionChip[]; technologies?: SuggestionChip[] }
+>();
+
 export function computeFormSuggestions(params: {
   formType: 'finance_expense' | 'project_create';
   values: Record<string, string>;
@@ -154,7 +159,13 @@ export function useFormSuggestions(params: {
   useEffect(() => {
     const cfg = getNvidiaConfig();
     if (!cfg.apiKey || querySeed.length < 4) {
-      setAiChips(null);
+      return;
+    }
+
+    const cacheKey = `${formType}::${querySeed.toLowerCase()}::${values.category || ''}`;
+    const cached = suggestionMemoryCache.get(cacheKey);
+    if (cached) {
+      setAiChips(cached);
       return;
     }
 
@@ -171,25 +182,31 @@ export function useFormSuggestions(params: {
       });
 
       if (res.ok && res.data) {
-        setAiChips({
+        const nextChips = {
           category: (res.data.categories || []).slice(0, 3).map((c) => ({
             label: c,
             value: c,
-            origin: 'nvidia',
+            origin: 'nvidia' as const,
           })),
           technologies: (res.data.technologies || []).slice(0, 4).map((t) => ({
             label: `+ ${t}`,
             value: t,
-            origin: 'nvidia',
+            origin: 'nvidia' as const,
           })),
-        });
+        };
+        if (suggestionMemoryCache.size > 40) {
+          const firstKey = suggestionMemoryCache.keys().next().value;
+          if (firstKey) suggestionMemoryCache.delete(firstKey);
+        }
+        suggestionMemoryCache.set(cacheKey, nextChips);
+        setAiChips(nextChips);
       }
     }, 650);
 
     return () => clearTimeout(timer);
   }, [formType, querySeed, values.category]);
 
-  if (!aiChips) return localSuggestions;
+  if (!aiChips || querySeed.length < 4) return localSuggestions;
 
   const mergeUnique = (aiList: SuggestionChip[] = [], localList: SuggestionChip[]) => {
     const seen = new Set<string>();

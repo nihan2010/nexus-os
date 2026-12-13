@@ -5,6 +5,7 @@ import {
   generateNvidiaText,
   getNvidiaConfig,
   saveLocalNvidiaConfig,
+  streamNvidiaChat,
 } from '@/services/nvidia/client';
 
 describe('nvidia client', () => {
@@ -62,5 +63,39 @@ describe('nvidia client', () => {
     });
     expect(res.ok).toBe(true);
     expect(res.data?.categories).toEqual(['Food & Dining']);
+  });
+
+  it('streams SSE delta tokens progressively via streamNvidiaChat', async () => {
+    saveLocalNvidiaConfig('nvapi-test-123', 'nvidia/nemotron-3.5-lightning-30b-a3b');
+    const ssePayload =
+      'data: {"choices":[{"delta":{"content":"Hello "}}]}\n\n' +
+      'data: {"choices":[{"delta":{"content":"NEXUS!"}}]}\n\n' +
+      'data: [DONE]\n\n';
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode(ssePayload));
+        controller.close();
+      },
+    });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        body: stream,
+      })
+    );
+
+    const partials: string[] = [];
+    const res = await streamNvidiaChat({
+      messages: [{ role: 'user', content: 'Hi' }],
+      onToken: (acc) => partials.push(acc),
+    });
+
+    expect(res.ok).toBe(true);
+    expect(res.data).toBe('Hello NEXUS!');
+    expect(partials).toEqual(['Hello ', 'Hello NEXUS!']);
   });
 });

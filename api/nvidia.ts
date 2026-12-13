@@ -34,15 +34,32 @@ export default async function handler(req: Request): Promise<Response> {
   }
 
   try {
-    const body = await req.text();
+    const bodyText = await req.text();
+    let isStream = false;
+    try {
+      isStream = Boolean((JSON.parse(bodyText) as { stream?: boolean }).stream);
+    } catch {
+      isStream = false;
+    }
+
     const upstream = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: auth,
       },
-      body,
+      body: bodyText,
     });
+
+    if (isStream && upstream.ok && upstream.body) {
+      return new Response(upstream.body, {
+        status: upstream.status,
+        headers: {
+          'Content-Type': 'text/event-stream',
+          'Cache-Control': 'no-cache',
+        },
+      });
+    }
 
     const text = await upstream.text();
     return new Response(text, {
