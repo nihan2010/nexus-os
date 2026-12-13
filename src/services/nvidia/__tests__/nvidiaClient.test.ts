@@ -23,7 +23,7 @@ describe('nvidia client', () => {
   });
 
   it('handles 429 rate-limit responses gracefully', async () => {
-    saveLocalNvidiaConfig('nvapi-test-123', 'meta/llama-3.3-70b-instruct');
+    saveLocalNvidiaConfig('nvapi-test-123', 'google/gemma-3-12b-it');
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue({
@@ -43,7 +43,7 @@ describe('nvidia client', () => {
   });
 
   it('parses valid structured JSON responses from NVIDIA NIM', async () => {
-    saveLocalNvidiaConfig('nvapi-test-123', 'meta/llama-3.3-70b-instruct');
+    saveLocalNvidiaConfig('nvapi-test-123', 'google/gemma-3-12b-it');
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue({

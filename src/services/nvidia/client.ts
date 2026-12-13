@@ -1,10 +1,13 @@
 export const NVIDIA_FREE_MODELS = [
-  { id: 'meta/llama-3.3-70b-instruct', label: 'Llama 3.3 70B Instruct (Default)' },
-  { id: 'meta/llama-3.1-8b-instruct', label: 'Llama 3.1 8B Instruct (Fastest)' },
-  { id: 'qwen/qwen2.5-coder-32b-instruct', label: 'Qwen 2.5 Coder 32B (Technical)' },
-  { id: 'mistralai/mistral-small-24b-instruct', label: 'Mistral Small 24B Instruct' },
+  { id: 'google/gemma-3-12b-it', label: 'Gemma 3 12B Instruct (Default / Fast)' },
+  { id: 'google/gemma-3-4b-it', label: 'Gemma 3 4B Instruct (Ultra-Fast)' },
+  { id: 'nvidia/nemotron-3.5-lightning-30b-a3b', label: 'Nemotron 3.5 Lightning 30B' },
+  { id: 'nvidia/nemotron-3.5-bolt-e4b', label: 'Nemotron 3.5 Bolt' },
+  { id: 'mistralai/mistral-large-4-1t-a52b', label: 'Mistral Large 4 (Deep Reasoning)' },
+  { id: 'z-ai/glm-5.3-flash', label: 'GLM 5.3 Flash' },
 ] as const;
 
+const DEFAULT_NVIDIA_MODEL = 'google/gemma-3-12b-it';
 const LOCAL_KEY_STORAGE = 'nexus_nvidia_api_key';
 const LOCAL_MODEL_STORAGE = 'nexus_nvidia_model';
 
@@ -16,9 +19,14 @@ export function getNvidiaConfig(): {
   const envKey = import.meta.env.VITE_NVIDIA_API_KEY?.trim() || '';
   const envModel = import.meta.env.VITE_NVIDIA_MODEL?.trim() || '';
 
-  const localModel =
+  const localModelRaw =
     typeof window !== 'undefined' ? window.localStorage.getItem(LOCAL_MODEL_STORAGE)?.trim() || '' : '';
-  const model = localModel || envModel || 'meta/llama-3.3-70b-instruct';
+  const isRetired = /^(meta\/llama-3\.|qwen\/qwen2\.5|mistralai\/mistral-small)/i.test(localModelRaw);
+  if (isRetired && typeof window !== 'undefined') {
+    window.localStorage.setItem(LOCAL_MODEL_STORAGE, DEFAULT_NVIDIA_MODEL);
+  }
+  const localModel = isRetired ? DEFAULT_NVIDIA_MODEL : localModelRaw;
+  const model = localModel || envModel || DEFAULT_NVIDIA_MODEL;
 
   if (envKey) {
     return { apiKey: envKey, model, source: 'env' };
