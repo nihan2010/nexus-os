@@ -59,11 +59,17 @@ export function SettingsBackupPage() {
   const [restorePayload, setRestorePayload] = useState<BackupPayload | null>(null);
   const [restoreMode, setRestoreMode] = useState<'skip_duplicates' | 'overwrite_duplicates'>('skip_duplicates');
 
-  const saveAISettings = async (consentValue: boolean) => {
+  const saveAISettings = async (
+    consentValue: boolean,
+    nvKey?: string,
+    nvModel?: string
+  ) => {
     if (!settings) return;
     await upsertRecord('settings', {
       ...settings,
       ai_context_consent: consentValue,
+      ...(nvKey !== undefined ? { nvidia_api_key: nvKey.trim() } : {}),
+      ...(nvModel !== undefined ? { nvidia_model: nvModel.trim() } : {}),
     });
   };
 
@@ -177,8 +183,8 @@ export function SettingsBackupPage() {
           onSubmit={async (e) => {
             e.preventDefault();
             saveLocalNvidiaConfig(nvidiaKey, nvidiaModel);
-            await saveAISettings(aiConsent);
-            toast.success('NVIDIA AI settings saved locally.');
+            await saveAISettings(aiConsent, nvidiaKey, nvidiaModel);
+            toast.success('NVIDIA AI settings saved and synced across your devices.');
           }}
           className="space-y-3"
         >
@@ -280,10 +286,11 @@ export function SettingsBackupPage() {
                 type="button"
                 size="sm"
                 variant="ghost"
-                onClick={() => {
+                onClick={async () => {
                   clearLocalNvidiaConfig();
                   setNvidiaKey('');
-                  toast.info('Local NVIDIA key cleared');
+                  await saveAISettings(aiConsent, '', nvidiaModel);
+                  toast.info('NVIDIA key cleared');
                 }}
               >
                 Clear Key

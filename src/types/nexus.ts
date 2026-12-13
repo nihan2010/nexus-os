@@ -22,6 +22,8 @@ export interface UserSettings extends BaseRecord {
   theme: 'dark' | 'light' | 'system';
   ollama_url: string;
   ollama_model: string;
+  nvidia_api_key?: string;
+  nvidia_model?: string;
   ai_context_consent: boolean;
   notifications_enabled: boolean;
   default_currency: string;

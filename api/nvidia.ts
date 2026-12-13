@@ -1,5 +1,10 @@
 export default async function handler(req: Request): Promise<Response> {
-  const auth = req.headers.get('authorization') || '';
+  const clientAuth = req.headers.get('authorization') || '';
+  const serverKey =
+    typeof process !== 'undefined' && process.env?.NVIDIA_API_KEY
+      ? `Bearer ${process.env.NVIDIA_API_KEY.trim()}`
+      : '';
+  const auth = clientAuth.startsWith('Bearer nvapi-') ? clientAuth : serverKey || clientAuth;
 
   if (req.method === 'GET') {
     try {

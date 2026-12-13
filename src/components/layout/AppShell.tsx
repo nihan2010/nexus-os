@@ -29,6 +29,9 @@ import {
   LayoutGrid,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { db } from '@/lib/db';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { saveLocalNvidiaConfig } from '@/services/nvidia/client';
 import { processSyncQueue, pullFromCloud, subscribeSyncState, type SyncState } from '@/lib/sync';
 import { cn } from '@/lib/utils';
 import { LIQUID_SPRING } from '@/lib/motion';
@@ -63,6 +66,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, signOut, cloudConfigured } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+
+  const syncedSettings = useLiveQuery(
+    () => (user?.id ? db.settings.where('user_id').equals(user.id).first() : undefined),
+    [user?.id]
+  );
+
+  // Hydrate local AI config from cloud-synced user settings across devices
+  useEffect(() => {
+    if (syncedSettings?.nvidia_api_key || syncedSettings?.nvidia_model) {
+      saveLocalNvidiaConfig(
+        syncedSettings.nvidia_api_key || '',
+        syncedSettings.nvidia_model || ''
+      );
+    }
+  }, [syncedSettings?.nvidia_api_key, syncedSettings?.nvidia_model]);
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
