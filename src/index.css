@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --nx-bg: #09090B;
+    --nx-sidebar: #101014;
+    --nx-card: #17171D;
+    --nx-accent: #A855F7;
+    --nx-accent-2: #8B5CF6;
+    --nx-text: #F5F5F5;
+    --nx-text-muted: #92929D;
+    --nx-border: #292932;
+  }
+
+  html.light {
+    --nx-bg: #F6F7FB;
+    --nx-sidebar: #FFFFFF;
+    --nx-card: #FFFFFF;
+    --nx-accent: #9333EA;
+    --nx-accent-2: #7C3AED;
+    --nx-text: #111118;
+    --nx-text-muted: #5A5A6B;
+    --nx-border: #E2E4EC;
+  }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background-color: var(--nx-bg);
+    color: var(--nx-text);
+    overflow-x: hidden;
+  }
+
+  code, pre, .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+}
+
+.nexus-glass {
+  background: color-mix(in srgb, var(--nx-card) 82%, transparent);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--nx-border);
+}
+
+.nexus-card {
+  background-color: var(--nx-card);
+  border: 1px solid var(--nx-border);
+  border-radius: 1rem;
+}
+
+.nexus-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.nexus-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.nexus-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--nx-border);
+  border-radius: 9999px;
+}
+
+.nexus-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: var(--nx-text-muted);
+}

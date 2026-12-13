@@ -1,0 +1,136 @@
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '@/lib/db';
+import type { Account, Project, Transaction } from '@/types/nexus';
+
+export interface SuggestionChip {
+  label: string;
+  value: string;
+}
+
+export interface FormSuggestionsResult {
+  amount: SuggestionChip[];
+  category: SuggestionChip[];
+  account: SuggestionChip[];
+  technologies: SuggestionChip[];
+  tags: SuggestionChip[];
+}
+
+export function computeFormSuggestions(params: {
+  formType: 'finance_expense' | 'project_create';
+  values: Record<string, string>;
+  transactions: Transaction[];
+  accounts: Account[];
+  projects: Project[];
+}): FormSuggestionsResult {
+  const { formType, values, transactions, accounts, projects } = params;
+  const out: FormSuggestionsResult = {
+    amount: [],
+    category: [],
+    account: [],
+    technologies: [],
+    tags: [],
+  };
+
+  if (formType === 'finance_expense') {
+    const desc = `${values.description || ''} ${values.merchant || ''}`.toLowerCase();
+
+    // Keyword-matched category suggestions
+    const kwCategories: string[] = [];
+    if (/swiggy|zomato|food|coffee|lunch|dinner|restaurant/.test(desc)) kwCategories.push('Food & Dining');
+    if (/uber|ola|fuel|petrol|metro|cab|auto/.test(desc)) kwCategories.push('Transport');
+    if (/amazon|flipkart|shopping|myntra/.test(desc)) kwCategories.push('Shopping');
+    if (/wifi|electricity|rent|bill|recharge/.test(desc)) kwCategories.push('Bills & Utilities');
+    if (/esp32|arduino|sensor|pcb|component/.test(desc)) kwCategories.push('Hardware & Components');
+
+    // Historical top categories
+    const catFreq: Record<string, number> = {};
+    const amtFreq: Record<string, number> = {};
+    for (const tx of transactions) {
+      if (tx.tx_type === 'expense') {
+        catFreq[tx.category_name] = (catFreq[tx.category_name] || 0) + 1;
+        const amtKey = String(tx.amount);
+        amtFreq[amtKey] = (amtFreq[amtKey] || 0) + 1;
+      }
+    }
+
+    const topCats = Object.entries(catFreq)
+      .sort((a, b) => b[1] - a[1])
+      .map(([c]) => c);
+
+    const uniqueCats = Array.from(
+      new Set([...kwCategories, ...topCats, 'Food & Dining', 'Transport', 'Bills & Utilities', 'General'])
+    ).slice(0, 5);
+
+    out.category = uniqueCats.map((c) => ({ label: c, value: c }));
+
+    const topAmts = Object.entries(amtFreq)
+      .sort((a, b) => b[1] - a[1])
+      .map(([a]) => a);
+
+    const uniqueAmts = Array.from(new Set([...topAmts, '100', '250', '500', '1000'])).slice(0, 4);
+    out.amount = uniqueAmts.map((a) => ({ label: `₹${a}`, value: a }));
+
+    out.account = accounts
+      .filter((a) => !a.is_archived)
+      .slice(0, 4)
+      .map((a) => ({ label: a.name, value: a.id }));
+  }
+
+  if (formType === 'project_create') {
+    const text = `${values.name || ''} ${values.description || ''} ${values.category || ''}`.toLowerCase();
+    const suggestedTechs = new Set<string>();
+
+    if (text.includes('esp32') || values.category === 'esp32') {
+      ['ESP32', 'C++', 'MQTT', 'PlatformIO', 'WiFi'].forEach((t) => suggestedTechs.add(t));
+    }
+    if (text.includes('arduino') || values.category === 'arduino') {
+      ['Arduino', 'C++', 'I2C', 'Sensors'].forEach((t) => suggestedTechs.add(t));
+    }
+    if (text.includes('web') || text.includes('react') || values.category === 'website') {
+      ['React', 'TypeScript', 'Tailwind CSS', 'Vite'].forEach((t) => suggestedTechs.add(t));
+    }
+    if (values.category === 'software') {
+      ['TypeScript', 'Node.js', 'PostgreSQL', 'Python'].forEach((t) => suggestedTechs.add(t));
+    }
+    if (values.category === 'electronics') {
+      ['KiCad', 'PCB', '3.3V', 'Multimeter'].forEach((t) => suggestedTechs.add(t));
+    }
+
+    for (const p of projects) {
+      for (const tech of p.technologies) {
+        suggestedTechs.add(tech);
+      }
+    }
+
+    out.technologies = Array.from(suggestedTechs)
+      .slice(0, 6)
+      .map((t) => ({ label: `+ ${t}`, value: t }));
+
+    out.amount = ['500', '1500', '5000', '15000'].map((b) => ({ label: `₹${b}`, value: b }));
+  }
+
+  return out;
+}
+
+export function useFormSuggestions(params: {
+  formType: 'finance_expense' | 'project_create';
+  values: Record<string, string>;
+  userId: string;
+}): FormSuggestionsResult {
+  const { formType, values, userId } = params;
+
+  const transactions =
+    useLiveQuery(() => (userId ? db.transactions.where('user_id').equals(userId).toArray() : []), [userId]) || [];
+  const accounts =
+    useLiveQuery(() => (userId ? db.accounts.where('user_id').equals(userId).toArray() : []), [userId]) || [];
+  const projects =
+    useLiveQuery(() => (userId ? db.projects.where('user_id').equals(userId).toArray() : []), [userId]) || [];
+
+  return computeFormSuggestions({
+    formType,
+    values,
+    transactions,
+    accounts,
+    projects,
+  });
+}
