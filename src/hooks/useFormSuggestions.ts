@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/lib/db';
-import { generateGeminiJSON, getGeminiConfig } from '@/services/gemini/client';
+import { generateNvidiaJSON, getNvidiaConfig } from '@/services/nvidia/client';
 import type { Account, Project, Transaction } from '@/types/nexus';
 
 export interface SuggestionChip {
   label: string;
   value: string;
-  origin?: 'local' | 'gemini';
+  origin?: 'local' | 'nvidia';
 }
 
 export interface FormSuggestionsResult {
@@ -16,7 +16,7 @@ export interface FormSuggestionsResult {
   account: SuggestionChip[];
   technologies: SuggestionChip[];
   tags: SuggestionChip[];
-  source: 'local' | 'gemini';
+  source: 'local' | 'nvidia';
 }
 
 export function computeFormSuggestions(params: {
@@ -152,7 +152,7 @@ export function useFormSuggestions(params: {
       : `${values.name || ''} ${values.description || ''}`.trim();
 
   useEffect(() => {
-    const cfg = getGeminiConfig();
+    const cfg = getNvidiaConfig();
     if (!cfg.apiKey || querySeed.length < 4) {
       setAiChips(null);
       return;
@@ -164,7 +164,7 @@ export function useFormSuggestions(params: {
           ? `Suggest up to 3 concise expense categories for: "${querySeed}". Return JSON {"categories": string[]}.`
           : `Suggest up to 4 concise technologies/tools for project "${querySeed}" (${values.category || 'software'}). Return JSON {"technologies": string[]}.`;
 
-      const res = await generateGeminiJSON<{ categories?: string[]; technologies?: string[] }>({
+      const res = await generateNvidiaJSON<{ categories?: string[]; technologies?: string[] }>({
         prompt,
         validate: (raw) =>
           raw && typeof raw === 'object' ? (raw as { categories?: string[]; technologies?: string[] }) : null,
@@ -175,12 +175,12 @@ export function useFormSuggestions(params: {
           category: (res.data.categories || []).slice(0, 3).map((c) => ({
             label: c,
             value: c,
-            origin: 'gemini',
+            origin: 'nvidia',
           })),
           technologies: (res.data.technologies || []).slice(0, 4).map((t) => ({
             label: `+ ${t}`,
             value: t,
-            origin: 'gemini',
+            origin: 'nvidia',
           })),
         });
       }
@@ -207,6 +207,6 @@ export function useFormSuggestions(params: {
     ...localSuggestions,
     category: mergeUnique(aiChips.category, localSuggestions.category),
     technologies: mergeUnique(aiChips.technologies, localSuggestions.technologies),
-    source: (aiChips.category?.length || aiChips.technologies?.length) ? 'gemini' : 'local',
+    source: (aiChips.category?.length || aiChips.technologies?.length) ? 'nvidia' : 'local',
   };
 }

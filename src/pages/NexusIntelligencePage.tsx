@@ -19,7 +19,7 @@ import {
   generateRuleBasedResponse,
   retrievePersonalContext,
 } from '@/lib/ai';
-import { generateGeminiText, getGeminiConfig } from '@/services/gemini/client';
+import { generateNvidiaText, getNvidiaConfig } from '@/services/nvidia/client';
 import { generateId, nowISO } from '@/lib/utils';
 import { Badge, Button, Card, Input } from '@/components/ui/Primitives';
 import type { AIConversation, AIMessage } from '@/types/nexus';
@@ -41,8 +41,8 @@ export function NexusIntelligencePage() {
   const [sending, setSending] = useState(false);
   const [useContext, setUseContext] = useState(false);
 
-  const geminiCfg = getGeminiConfig();
-  const activeModel = geminiCfg.model;
+  const nvidiaCfg = getNvidiaConfig();
+  const activeModel = nvidiaCfg.model;
 
   useEffect(() => {
     if (settings) {
@@ -119,7 +119,7 @@ export function NexusIntelligencePage() {
       let sources: AIMessage['sources'] = [];
       const engine: 'ollama' | 'rule-based' = 'rule-based';
 
-      if (geminiCfg.apiKey) {
+      if (nvidiaCfg.apiKey) {
         let systemPrompt =
           'You are NEXUS Intelligence, a concise, accurate personal operating system assistant. Format replies cleanly in Markdown.';
         if (useContext) {
@@ -129,15 +129,15 @@ export function NexusIntelligencePage() {
             systemPrompt += `\n\nUser Personal Context (retrieved with consent):\n${ctx.contextText}`;
           }
         }
-        const gemRes = await generateGeminiText({
+        const nvRes = await generateNvidiaText({
           prompt: text,
           systemInstruction: systemPrompt,
         });
-        if (gemRes.ok && gemRes.data) {
-          replyContent = gemRes.data;
+        if (nvRes.ok && nvRes.data) {
+          replyContent = nvRes.data;
         } else {
           const fallback = await generateRuleBasedResponse(user.id, text, useContext);
-          replyContent = `${gemRes.error ? `> _${gemRes.error}_\n\n` : ''}${fallback.content}`;
+          replyContent = `${nvRes.error ? `> _${nvRes.error}_\n\n` : ''}${fallback.content}`;
           sources = fallback.sources;
         }
       } else {
@@ -220,10 +220,10 @@ export function NexusIntelligencePage() {
           <div className="flex items-center gap-2">
             <Bot className="h-4 w-4 text-[#A855F7]" />
             <span className="text-sm font-semibold">NEXUS Intelligence</span>
-            {geminiCfg.apiKey ? (
-              <Badge variant="success">Gemini Connected ({activeModel})</Badge>
+            {nvidiaCfg.apiKey ? (
+              <Badge variant="success">NVIDIA AI Connected ({activeModel})</Badge>
             ) : (
-              <Badge variant="warning">Gemini Unconfigured • Rule-Based Mode</Badge>
+              <Badge variant="warning">NVIDIA Unconfigured • Rule-Based Mode</Badge>
             )}
           </div>
 
@@ -247,11 +247,11 @@ export function NexusIntelligencePage() {
               <Sparkles className="h-8 w-8 text-[#A855F7]" />
               <h3 className="text-sm font-semibold">Ask NEXUS Intelligence</h3>
               <p className="text-xs text-[var(--nx-text-muted)]">
-                Powered by free-tier Gemini AI, or enable Personal Context Consent to query your tasks, finances, and projects using deterministic rule-based intelligence.
+                Powered by NVIDIA NIM AI, or enable Personal Context Consent to query your tasks, finances, and projects using deterministic rule-based intelligence.
               </p>
-              {!geminiCfg.apiKey && (
+              {!nvidiaCfg.apiKey && (
                 <div className="flex items-center gap-1.5 text-[11px] text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-1.5">
-                  <ShieldAlert className="h-3.5 w-3.5" /> Add your Gemini API key in Settings &amp; Backup to enable AI chat
+                  <ShieldAlert className="h-3.5 w-3.5" /> Add your NVIDIA API key in Settings &amp; Backup to enable AI chat
                 </div>
               )}
             </div>

@@ -15,12 +15,12 @@ import { useAuth } from '@/contexts/AuthContext';
 import { resolveConflict, upsertRecord } from '@/lib/sync';
 import { clearRuntimeSupabaseConfig, getSupabaseConfig, saveRuntimeSupabaseConfig } from '@/lib/supabase';
 import {
-  clearLocalGeminiConfig,
-  GEMINI_FREE_MODELS,
-  generateGeminiText,
-  getGeminiConfig,
-  saveLocalGeminiConfig,
-} from '@/services/gemini/client';
+  clearLocalNvidiaConfig,
+  generateNvidiaText,
+  getNvidiaConfig,
+  NVIDIA_FREE_MODELS,
+  saveLocalNvidiaConfig,
+} from '@/services/nvidia/client';
 import {
   executeBackupRestore,
   exportBackupJSON,
@@ -46,10 +46,10 @@ export function SettingsBackupPage() {
   const [sbUrl, setSbUrl] = useState(sbConfig.url);
   const [sbKey, setSbKey] = useState(sbConfig.anonKey);
 
-  const geminiCfg = getGeminiConfig();
-  const [geminiKey, setGeminiKey] = useState(geminiCfg.source === 'local' ? geminiCfg.apiKey : '');
-  const [geminiModel, setGeminiModel] = useState(geminiCfg.model);
-  const [geminiTesting, setGeminiTesting] = useState(false);
+  const nvidiaCfg = getNvidiaConfig();
+  const [nvidiaKey, setNvidiaKey] = useState(nvidiaCfg.source === 'local' ? nvidiaCfg.apiKey : '');
+  const [nvidiaModel, setNvidiaModel] = useState(nvidiaCfg.model);
+  const [nvidiaTesting, setNvidiaTesting] = useState(false);
 
   const [restorePreview, setRestorePreview] = useState<RestorePreview | null>(null);
   const [restorePayload, setRestorePayload] = useState<BackupPayload | null>(null);
@@ -167,41 +167,41 @@ export function SettingsBackupPage() {
         </Card>
       )}
 
-      {/* Gemini Free-Tier AI Settings */}
+      {/* NVIDIA NIM AI Settings */}
       <Card>
         <form
           onSubmit={async (e) => {
             e.preventDefault();
-            saveLocalGeminiConfig(geminiKey, geminiModel);
+            saveLocalNvidiaConfig(nvidiaKey, nvidiaModel);
             await saveAISettings(aiConsent);
-            toast.success('Gemini settings saved locally.');
+            toast.success('NVIDIA AI settings saved locally.');
           }}
           className="space-y-3"
         >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-sm font-semibold">
-              <Bot className="h-4 w-4 text-[#A855F7]" /> Gemini AI (Free Tier)
+              <Bot className="h-4 w-4 text-[#A855F7]" /> NVIDIA AI (NIM Free Tier)
             </div>
-            <Badge variant={geminiCfg.source !== 'none' ? 'success' : 'warning'}>
-              {geminiCfg.source === 'env'
+            <Badge variant={nvidiaCfg.source !== 'none' ? 'success' : 'warning'}>
+              {nvidiaCfg.source === 'env'
                 ? 'Configured (.env)'
-                : geminiCfg.source === 'local'
+                : nvidiaCfg.source === 'local'
                   ? 'Configured (Browser)'
                   : 'Unconfigured'}
             </Badge>
           </div>
           <p className="text-xs text-[var(--nx-text-muted)]">
-            Stored locally in your browser (or via <code className="text-[#C084FC]">VITE_GEMINI_API_KEY</code>). Never committed to Git.
+            Stored locally in your browser (or via <code className="text-[#C084FC]">VITE_NVIDIA_API_KEY</code>). Never committed to Git.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-xs text-[var(--nx-text-muted)]">Free-Tier Model</label>
+              <label className="text-xs text-[var(--nx-text-muted)]">NVIDIA NIM Model</label>
               <select
                 className="h-9 w-full rounded-xl border border-[var(--nx-border)] bg-[var(--nx-bg)] px-3 text-sm text-[var(--nx-text)]"
-                value={geminiModel}
-                onChange={(e) => setGeminiModel(e.target.value)}
+                value={nvidiaModel}
+                onChange={(e) => setNvidiaModel(e.target.value)}
               >
-                {GEMINI_FREE_MODELS.map((m) => (
+                {NVIDIA_FREE_MODELS.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.label}
                   </option>
@@ -209,12 +209,12 @@ export function SettingsBackupPage() {
               </select>
             </div>
             <div className="space-y-1">
-              <label className="text-xs text-[var(--nx-text-muted)]">Gemini API Key (Optional)</label>
+              <label className="text-xs text-[var(--nx-text-muted)]">NVIDIA API Key</label>
               <Input
                 type="password"
-                placeholder={geminiCfg.source === 'env' ? 'Using VITE_GEMINI_API_KEY from .env' : 'AIza...'}
-                value={geminiKey}
-                onChange={(e) => setGeminiKey(e.target.value)}
+                placeholder={nvidiaCfg.source === 'env' ? 'Using VITE_NVIDIA_API_KEY from .env' : 'nvapi-...'}
+                value={nvidiaKey}
+                onChange={(e) => setNvidiaKey(e.target.value)}
               />
             </div>
           </div>
@@ -228,35 +228,35 @@ export function SettingsBackupPage() {
             Allow Personal Context Retrieval (only sends snippets when enabled)
           </label>
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" size="sm">Save Gemini Config</Button>
+            <Button type="submit" size="sm">Save NVIDIA Config</Button>
             <Button
               type="button"
               size="sm"
               variant="secondary"
-              disabled={geminiTesting}
+              disabled={nvidiaTesting}
               onClick={async () => {
-                saveLocalGeminiConfig(geminiKey, geminiModel);
-                setGeminiTesting(true);
-                const res = await generateGeminiText({
+                saveLocalNvidiaConfig(nvidiaKey, nvidiaModel);
+                setNvidiaTesting(true);
+                const res = await generateNvidiaText({
                   prompt: 'Reply with exactly: NEXUS OK',
-                  model: geminiModel,
+                  model: nvidiaModel,
                 });
-                setGeminiTesting(false);
-                if (res.ok) toast.success(`Gemini connected (${geminiModel})`);
-                else toast.error(res.error || 'Gemini test failed');
+                setNvidiaTesting(false);
+                if (res.ok) toast.success(`NVIDIA AI connected (${nvidiaModel})`);
+                else toast.error(res.error || 'NVIDIA test failed');
               }}
             >
-              {geminiTesting ? 'Testing...' : 'Test Connection'}
+              {nvidiaTesting ? 'Testing...' : 'Test Connection'}
             </Button>
-            {geminiCfg.source === 'local' && (
+            {nvidiaCfg.source === 'local' && (
               <Button
                 type="button"
                 size="sm"
                 variant="ghost"
                 onClick={() => {
-                  clearLocalGeminiConfig();
-                  setGeminiKey('');
-                  toast.info('Local Gemini key cleared');
+                  clearLocalNvidiaConfig();
+                  setNvidiaKey('');
+                  toast.info('Local NVIDIA key cleared');
                 }}
               >
                 Clear Key

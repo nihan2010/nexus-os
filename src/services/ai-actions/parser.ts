@@ -1,5 +1,5 @@
 import { NexusActionSchema, type ParsedActionResult } from './schemas';
-import { generateGeminiJSON, getGeminiConfig } from '@/services/gemini/client';
+import { generateNvidiaJSON, getNvidiaConfig } from '@/services/nvidia/client';
 import { todayISO } from '@/lib/utils';
 
 const ROUTE_MAP: Array<{
@@ -244,9 +244,9 @@ export async function parseCommandWithAI(params: {
 }): Promise<ParsedActionResult> {
   const { input, contextHints } = params;
 
-  // 1. Try Gemini free-tier structured JSON if configured & online
-  const geminiCfg = getGeminiConfig();
-  if (geminiCfg.apiKey) {
+  // 1. Try NVIDIA AI structured JSON if configured & online
+  const nvidiaCfg = getNvidiaConfig();
+  if (nvidiaCfg.apiKey) {
     const hints = [
       contextHints?.accounts?.length ? `Accounts: ${contextHints.accounts.join(', ')}` : '',
       contextHints?.categories?.length ? `Categories: ${contextHints.categories.join(', ')}` : '',
@@ -255,7 +255,7 @@ export async function parseCommandWithAI(params: {
       .filter(Boolean)
       .join(' | ');
 
-    const gemRes = await generateGeminiJSON({
+    const nvRes = await generateNvidiaJSON({
       prompt: `Today is ${todayISO()}. ${hints ? `User records: ${hints}. ` : ''}Command: "${input}"`,
       systemInstruction:
         'Parse the user command into a single JSON object matching one of: ' +
@@ -269,19 +269,19 @@ export async function parseCommandWithAI(params: {
       validate: (raw) => raw as Record<string, unknown>,
     });
 
-    if (gemRes.ok && gemRes.data) {
-      if (gemRes.data.needs_followup === true && typeof gemRes.data.followupPrompt === 'string') {
+    if (nvRes.ok && nvRes.data) {
+      if (nvRes.data.needs_followup === true && typeof nvRes.data.followupPrompt === 'string') {
         return {
           status: 'needs_followup',
-          missingField: String(gemRes.data.missingField || 'title'),
-          followupPrompt: gemRes.data.followupPrompt,
+          missingField: String(nvRes.data.missingField || 'title'),
+          followupPrompt: nvRes.data.followupPrompt,
           partialDraft: {},
-          engine: 'gemini',
+          engine: 'nvidia',
         };
       }
-      const validated = NexusActionSchema.safeParse(gemRes.data);
+      const validated = NexusActionSchema.safeParse(nvRes.data);
       if (validated.success) {
-        return { status: 'ready', action: validated.data, engine: 'gemini' };
+        return { status: 'ready', action: validated.data, engine: 'nvidia' };
       }
     }
   }

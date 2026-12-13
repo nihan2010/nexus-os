@@ -371,7 +371,7 @@ export function ProjectLabPage() {
           {projectSuggestions.technologies.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-[10px] text-[var(--nx-text-muted)] mr-1">
-                {projectSuggestions.source === 'gemini' ? 'Gemini AI:' : 'Local:'}
+                {projectSuggestions.source === 'nvidia' ? 'NVIDIA AI:' : 'Local:'}
               </span>
               {projectSuggestions.technologies.map((chip) => (
                 <button

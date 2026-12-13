@@ -85,5 +85,5 @@ export interface ParsedActionResult {
   missingField?: string;
   followupPrompt?: string;
   partialDraft?: Record<string, unknown>;
-  engine: 'gemini' | 'ollama' | 'rule-based';
+  engine: 'nvidia' | 'rule-based';
 }

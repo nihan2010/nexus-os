@@ -118,10 +118,10 @@ export async function generateRuleBasedResponse(
   if (!usePersonalContext) {
     return {
       content:
-        `### Rule-Based Assistant (Gemini Unavailable)\n\n` +
-        `Gemini AI is not connected, and **Personal Context Retrieval** is currently disabled.\n\n` +
+        `### Rule-Based Assistant (NVIDIA AI Unavailable)\n\n` +
+        `NVIDIA AI is not connected, and **Personal Context Retrieval** is currently disabled.\n\n` +
         `- Enable **Personal Context** in the chat bar to query your stored tasks, finances, projects, and memories offline.\n` +
-        `- Or add your free Gemini API key in **Settings & Backup** for full AI responses.`,
+        `- Or add your NVIDIA API key in **Settings & Backup** for full AI responses.`,
       sources: [],
     };
   }
@@ -186,7 +186,7 @@ export async function generateRuleBasedResponse(
       `- **Active Projects:** ${projects.filter((p) => p.status === 'active').length}\n` +
       `- **Habits Tracked:** ${habits.length}\n` +
       `- **Transactions:** ${transactions.length}\n\n` +
-      `Try asking about **tasks**, **finances**, or **projects**, or configure your Gemini API key in Settings for natural-language reasoning.`,
+      `Try asking about **tasks**, **finances**, or **projects**, or configure your NVIDIA API key in Settings for natural-language reasoning.`,
     sources,
   };
 }
